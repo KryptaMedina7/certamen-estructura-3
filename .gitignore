@@ -1,0 +1,5 @@
+/.venv/
+/.vscode/
+/datos/
+__pycache__/
+*.pyc
