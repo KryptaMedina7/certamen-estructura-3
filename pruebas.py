@@ -8,6 +8,7 @@ from archivos import cargar_datos, guardar_registros
 from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, leer_clientes, registrar_cliente
 from main import mostrar_listado_clientes
+from viajes import cargar_agenda, programar_viaje
 
 
 class PruebasArchivos(unittest.TestCase):
@@ -259,6 +260,83 @@ class PruebasBuses(unittest.TestCase):
             registrar_bus({**self.datos, "patente": "EF3456"}, self.ruta)
 
         self.assertEqual(self.ruta.read_bytes(), antes)
+
+
+class PruebasViajes(unittest.TestCase):
+    def setUp(self) -> None:
+        temporal = TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.carpeta = Path(temporal.name)
+        datos = cargar_datos(self.carpeta)
+
+        # Así comprobamos que el viaje usa los ID guardados y no los números 1 y 6.
+        ciudades = datos["ciudades"]
+        ciudades[0]["id_ciudad"] = 15
+        ciudades[-1]["id_ciudad"] = 27
+        guardar_registros(self.carpeta / "ciudades.json", ciudades[::-1])
+
+        self.bus = {"patente": "ABCD12", "capacidad": 12, "estado": "disponible"}
+        registrar_bus(self.bus, self.carpeta / "buses.json")
+        self.ida = {
+            "id_bus": 1, "fecha": "2028-02-29", "hora": "09:30",
+            "id_origen": 15, "id_destino": 27, "tarifa_base": 10000,
+        }
+
+    def test_ida_y_regreso_persisten(self) -> None:
+        self.assertEqual(cargar_agenda(self.carpeta)["viajes"], [])
+        ida = programar_viaje(self.ida, self.carpeta)
+        vuelta = programar_viaje({
+            **self.ida, "id_origen": 27, "id_destino": 15, "hora": "19:15", "tarifa_base": 12500,
+        }, self.carpeta)
+
+        self.assertEqual(ida, {**self.ida, "id_viaje": 1})
+        self.assertEqual(vuelta["id_viaje"], 2)
+        self.assertEqual(vuelta["tarifa_base"], 12500)
+        self.assertEqual(cargar_agenda(self.carpeta)["viajes"], [ida, vuelta])
+
+    def test_bus_inexistente_o_no_disponible(self) -> None:
+        registrar_bus({**self.bus, "patente": "EF3456", "estado": "no disponible"}, self.carpeta / "buses.json")
+        for id_bus in (2, 30):
+            with self.subTest(id_bus=id_bus), self.assertRaisesRegex(ValueError, "bus"):
+                programar_viaje({**self.ida, "id_bus": id_bus}, self.carpeta)
+
+        self.assertEqual(cargar_agenda(self.carpeta)["viajes"], [])
+
+    def test_salidas_en_el_mismo_horario(self) -> None:
+        programar_viaje(self.ida, self.carpeta)
+        ruta = self.carpeta / "viajes.json"
+        antes = ruta.read_bytes()
+
+        with self.assertRaisesRegex(ValueError, "ya tiene una salida"):
+            programar_viaje({**self.ida, "id_origen": 27, "id_destino": 15}, self.carpeta)
+        self.assertEqual(ruta.read_bytes(), antes)
+
+        registrar_bus({**self.bus, "patente": "EF3456"}, self.carpeta / "buses.json")
+        otro = programar_viaje({**self.ida, "id_bus": 2}, self.carpeta)
+        self.assertEqual(otro["id_viaje"], 2)
+
+    def test_datos_invalidos(self) -> None:
+        casos = {
+            "fecha": ("2027-02-29", "2026-04-31", "25/11/2026", "2026-1-05"),
+            "hora": ("24:00", "12:60", "9:00"),
+            "id_origen": (2, 27, 99),
+            "id_destino": (3, 15, 99),
+            "tarifa_base": (0, -1, "12.5", True),
+        }
+        for campo, valores in casos.items():
+            for valor in valores:
+                with self.subTest(campo=campo, valor=valor), self.assertRaises(ValueError):
+                    programar_viaje({**self.ida, campo: valor}, self.carpeta)
+
+        self.assertEqual(cargar_agenda(self.carpeta)["viajes"], [])
+
+    def test_viaje_con_referencia_danada(self) -> None:
+        ruta = self.carpeta / "viajes.json"
+        guardar_registros(ruta, [{**self.ida, "id_viaje": 8, "id_bus": 99}])
+        antes = ruta.read_bytes()
+        with self.assertRaisesRegex(ValueError, "viajes.json"):
+            programar_viaje(self.ida, self.carpeta)
+        self.assertEqual(ruta.read_bytes(), antes)
 
 
 if __name__ == "__main__":

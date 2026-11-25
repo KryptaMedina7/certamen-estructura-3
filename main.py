@@ -1,8 +1,10 @@
 from colorama import Fore, init
 
+from algoritmos import buscar_secuencial
 from archivos import cargar_datos
 from gestion import buscar_bus, leer_buses, registrar_bus
-from gestion import buscar_cliente, leer_clientes, registrar_cliente
+from gestion import buscar_cliente, entero_positivo, leer_clientes, registrar_cliente
+from viajes import cargar_agenda, programar_viaje
 
 
 def mostrar_ciudades(ciudades: list[dict]) -> None:
@@ -130,12 +132,94 @@ def menu_buses() -> None:
             print(Fore.RED + f"No se pudo completar la operación. {error}")
 
 
+def solicitar_viaje(agenda: dict[str, list[dict]]) -> None:
+    disponibles = [bus for bus in agenda["buses"] if bus["estado"] == "disponible"]
+    if not disponibles:
+        print(Fore.YELLOW + "No hay buses disponibles para programar un viaje.")
+        return
+
+    print(Fore.CYAN + "Buses disponibles")
+    for bus in disponibles:
+        print(f"{bus['id_bus']}. {bus['patente']}")
+
+    id_bus = input("ID del bus: ").strip()
+    fecha = input("Fecha (AAAA-MM-DD): ").strip()
+    hora = input("Hora (HH:MM): ").strip()
+
+    origen = agenda["ciudades"][0]
+    destino = agenda["ciudades"][-1]
+    print(f"1. {origen['nombre']} a {destino['nombre']}")
+    print(f"2. {destino['nombre']} a {origen['nombre']}")
+    sentido = input("Sentido del viaje: ").strip()
+    if sentido == "2":
+        origen, destino = destino, origen
+    elif sentido != "1":
+        raise ValueError("Elige el sentido 1 o 2.")
+
+    tarifa = input("Tarifa base en pesos (Enter para 10000): ").strip() or "10000"
+    nuevo = programar_viaje({
+        "id_bus": id_bus, "fecha": fecha, "hora": hora,
+        "id_origen": origen["id_ciudad"], "id_destino": destino["id_ciudad"], "tarifa_base": tarifa,
+    })
+    print(Fore.GREEN + f"Viaje programado con ID {nuevo['id_viaje']}.")
+
+
+def mostrar_viaje(viaje: dict, agenda: dict[str, list[dict]]) -> None:
+    bus = buscar_secuencial(agenda["buses"], "id_bus", viaje["id_bus"])
+    origen = buscar_secuencial(agenda["ciudades"], "id_ciudad", viaje["id_origen"])
+    destino = buscar_secuencial(agenda["ciudades"], "id_ciudad", viaje["id_destino"])
+
+    print(f"Viaje {viaje['id_viaje']}: {origen['nombre']} a {destino['nombre']}")
+    print(f"Salida: {viaje['fecha']} {viaje['hora']}   Bus: {bus['patente']} (ID {bus['id_bus']})")
+    print(f"Tarifa base: ${viaje['tarifa_base']}")
+
+
+def menu_viajes() -> None:
+    while True:
+        print(Fore.CYAN + "\nViajes")
+        print("1. Programar viaje")
+        print("2. Listar viajes")
+        print("3. Consultar viaje por ID")
+        print("0. Volver")
+
+        opcion = input("Elige una opción: ").strip()
+        if opcion == "0":
+            return
+        if opcion not in ("1", "2", "3"):
+            print(Fore.YELLOW + "Opción inválida. Escribe 1, 2, 3 o 0.")
+            continue
+
+        try:
+            agenda = cargar_agenda()
+            if opcion == "1":
+                solicitar_viaje(agenda)
+
+            elif opcion == "2":
+                print(Fore.CYAN + "\nViajes programados")
+                if not agenda["viajes"]:
+                    print(Fore.YELLOW + "Todavía no hay viajes programados.")
+                for viaje in agenda["viajes"]:
+                    mostrar_viaje(viaje, agenda)
+
+            else:
+                identificador = entero_positivo(input("ID del viaje: "), "El ID")
+                viaje = buscar_secuencial(agenda["viajes"], "id_viaje", identificador)
+                if viaje is None:
+                    print(Fore.YELLOW + "No se encontró un viaje con ese ID.")
+                else:
+                    mostrar_viaje(viaje, agenda)
+
+        except (ValueError, OSError) as error:
+            print(Fore.RED + f"No se pudo completar la operación. {error}")
+
+
 def menu(ciudades: list[dict]) -> None:
     while True:
         print(Fore.CYAN + "\nRutaSur Transportes")
         print("1. Consultar ciudades")
         print("2. Clientes")
         print("3. Buses")
+        print("4. Viajes")
         print("0. Salir")
 
         opcion = input("Elige una opción: ").strip()
@@ -149,12 +233,15 @@ def menu(ciudades: list[dict]) -> None:
         elif opcion == "3":
             menu_buses()
 
+        elif opcion == "4":
+            menu_viajes()
+
         elif opcion == "0":
             print(Fore.GREEN + "Programa cerrado.")
             return
 
         else:
-            print(Fore.YELLOW + "Opción inválida. Escribe 1, 2, 3 o 0.")
+            print(Fore.YELLOW + "Opción inválida. Escribe 1, 2, 3, 4 o 0.")
 
 
 def main() -> int:

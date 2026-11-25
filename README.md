@@ -39,6 +39,14 @@ En `3. Buses`, elige `1` para registrar la patente, la cantidad de asientos y el
 
 Al guardar, el programa muestra el ID asignado. Elige `2` para listar los buses o `3` para consultar uno por ID. Los datos quedan en `buses.json` para la próxima vez que abras el programa.
 
+## Viajes
+
+En `4. Viajes`, elige `1` para programar una salida. Selecciona el ID de un bus disponible, ingresa la fecha (`AAAA-MM-DD`) y la hora (`HH:MM`), y elige el sentido: Concepción a Santiago o Santiago a Concepción. La tarifa base es el precio del recorrido completo en pesos. Puedes escribir un entero positivo o presionar Enter para usar $10.000.
+
+Dos buses pueden salir a la misma hora. Si intentas asignar el mismo bus dos veces en la misma fecha y hora, el programa rechaza la segunda salida. El enunciado no fija una duración, así que esta comprobación cubre las salidas que coinciden exactamente.
+
+Con `2` puedes ver los viajes programados y con `3` buscar uno por ID. En `viajes.json` se guardan los ID del bus y de ambas ciudades. Al consultar el viaje, el menú busca la patente y los nombres de las ciudades con esos ID.
+
 ## Pruebas
 
 ```powershell
@@ -48,3 +56,5 @@ Al guardar, el programa muestra el ID asignado. Elige `2` para listar los buses 
 Las pruebas usan carpetas temporales. Además de la carga de archivos, comprueban el registro, las dos formas de buscar, el listado vacío o con varios clientes y el rechazo de RUT repetidos o datos incompletos.
 
 Para los buses se comprueban el listado vacío y con varios registros, la consulta por ID y el rechazo de patentes repetidas, capacidades inválidas y estados desconocidos.
+
+Para los viajes se prueban ambos sentidos, la lectura después de guardar, las salidas simultáneas y el rechazo de datos o asignaciones inválidas.
