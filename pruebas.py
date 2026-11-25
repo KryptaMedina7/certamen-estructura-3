@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from archivos import cargar_datos, guardar_registros
+from gestion import buscar_cliente, registrar_cliente
 
 
 class PruebasArchivos(unittest.TestCase):
@@ -77,6 +78,78 @@ class PruebasArchivos(unittest.TestCase):
             cargar_datos(self.carpeta)
 
         self.assertEqual(ruta.read_bytes(), antes)
+
+
+class PruebasClientes(unittest.TestCase):
+    def setUp(self) -> None:
+        temporal = TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.ruta = Path(temporal.name) / "clientes.json"
+        self.datos = {
+            "rut": "10.000.013-k",
+            "nombres": "  Ana   Sofía ",
+            "apellido_paterno": "Del Río",
+            "apellido_materno": "Pérez",
+            "contacto": "ana@example.test",
+        }
+
+    def test_registrar_y_buscar(self) -> None:
+        cliente = registrar_cliente(self.datos, self.ruta)
+
+        self.assertEqual(cliente["id_cliente"], 1)
+        self.assertEqual(cliente["rut"], "10000013-K")
+        self.assertEqual(cliente["nombres"], "Ana Sofía")
+        self.assertEqual(buscar_cliente("rut", "10000013k", self.ruta), cliente)
+        self.assertEqual(buscar_cliente("id_cliente", "1", self.ruta), cliente)
+        self.assertIsNone(buscar_cliente("rut", "10.000.004-0", self.ruta))
+        self.assertIsNone(buscar_cliente("id_cliente", "2", self.ruta))
+
+    def test_rut_repetido_con_otro_formato(self) -> None:
+        registrar_cliente(self.datos, self.ruta)
+        antes = self.ruta.read_bytes()
+
+        for rut in ("10000013-k", "10000013K", "10.000.013-K"):
+            with self.subTest(rut=rut), self.assertRaisesRegex(ValueError, "registrado"):
+                registrar_cliente({**self.datos, "rut": rut}, self.ruta)
+
+        self.assertEqual(self.ruta.read_bytes(), antes)
+
+    def test_rechazar_campos_vacios_y_rut_invalido(self) -> None:
+        for campo in self.datos:
+            with self.subTest(campo=campo), self.assertRaises(ValueError):
+                registrar_cliente({**self.datos, campo: "  "}, self.ruta)
+
+        for rut in ("10.000.013-5", "0-0", "10..000.013-K", "abc"):
+            with self.subTest(rut=rut), self.assertRaises(ValueError):
+                registrar_cliente({**self.datos, "rut": rut}, self.ruta)
+
+        self.assertFalse(self.ruta.exists())
+
+    def test_siguiente_id_con_registros_anteriores(self) -> None:
+        # El siguiente ID debe salir del mayor guardado aunque haya saltos.
+        guardar_registros(self.ruta, [{**self.datos, "id_cliente": 9}])
+        nuevo = registrar_cliente({**self.datos, "rut": "10.000.004-0"}, self.ruta)
+
+        self.assertEqual(nuevo["id_cliente"], 10)
+        self.assertEqual(buscar_cliente("rut", "10000004-0", self.ruta), nuevo)
+        self.assertEqual(buscar_cliente("rut", "10000013K", self.ruta)["id_cliente"], 9)
+
+    def test_consultas_invalidas(self) -> None:
+        for consulta in ("0", "-1", "1.5", "abc", ""):
+            with self.subTest(consulta=consulta), self.assertRaisesRegex(ValueError, "ID"):
+                buscar_cliente("id_cliente", consulta, self.ruta)
+
+        with self.assertRaisesRegex(ValueError, "verificador"):
+            buscar_cliente("rut", "10.000.013-5", self.ruta)
+
+    def test_registro_incompleto_se_conserva(self) -> None:
+        guardar_registros(self.ruta, [{"id_cliente": 1}])
+        antes = self.ruta.read_bytes()
+
+        with self.assertRaisesRegex(ValueError, "clientes.json"):
+            registrar_cliente(self.datos, self.ruta)
+
+        self.assertEqual(self.ruta.read_bytes(), antes)
 
 
 if __name__ == "__main__":

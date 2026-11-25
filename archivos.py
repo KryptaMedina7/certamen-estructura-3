@@ -1,4 +1,7 @@
 import json
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -62,6 +65,27 @@ def guardar_registros(ruta: Path, registros: list[dict]) -> None:
         temporal.unlink(missing_ok=True)
 
 
+@contextmanager
+def turno_escritura(carpeta: Path) -> Iterator[None]:
+    # Dos ventanas podrían calcular el mismo ID si ambas leen antes de guardar.
+    with (carpeta / ".escritura.lock").open("a+b") as turno:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                turno.seek(0)
+                msvcrt.locking(turno.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(turno, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (PermissionError, BlockingIOError) as error:
+            raise ValueError("Hay otra escritura en curso. Vuelve a intentarlo.") from error
+
+        yield
+        # Al cerrar el archivo, el sistema libera el turno.
+
+
 def revisar_ciudades(ciudades: list[dict]) -> list[dict]:
     if len(ciudades) != len(RUTA):
         raise ValueError("ciudades.json debe contener las seis ciudades del recorrido.")
@@ -102,8 +126,11 @@ def cargar_datos(carpeta: Path = CARPETA_DATOS) -> dict[str, list[dict]]:
         registros = leer_registros(ruta)
 
         if registros is None or (entidad == "ciudades" and not registros):
-            registros = ciudades_iniciales() if entidad == "ciudades" else []
-            guardar_registros(ruta, registros)
+            with turno_escritura(carpeta):
+                registros = leer_registros(ruta)
+                if not registros:
+                    registros = ciudades_iniciales() if entidad == "ciudades" else []
+                    guardar_registros(ruta, registros)
 
         if entidad == "ciudades":
             registros = revisar_ciudades(registros)

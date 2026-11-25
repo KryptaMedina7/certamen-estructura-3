@@ -21,9 +21,15 @@ Para abrir el menú, ejecuta este comando.
 
 ## Consultar las ciudades
 
-Por ahora, la opción `1` muestra las seis ciudades en orden, desde Concepción (posición 0) hasta Santiago (posición 5). Con `0` se cierra el programa.
+La opción `1` muestra las seis ciudades en orden, desde Concepción (posición 0) hasta Santiago (posición 5). Con `0` se cierra el programa.
 
 Al abrir el menú por primera vez, el programa crea la carpeta `datos/` con cinco archivos JSON. El de ciudades trae el recorrido. Los de clientes, buses, viajes y pasajes empiezan vacíos.
+
+## Registrar o buscar un cliente
+
+Entra a `2. Clientes` y elige `1` para registrar. El programa pide RUT, nombres, ambos apellidos y un contacto. Al guardar en `clientes.json`, muestra el ID asignado. Puedes escribir el RUT con o sin puntos y guion. El programa verifica el dígito final y avisa si ese RUT ya está registrado.
+
+En ese mismo menú, elige `2` para buscar por RUT o `3` para buscar por ID. La búsqueda secuencial revisa los clientes uno por uno hasta encontrar la coincidencia o llegar al final de la lista. Con `0` vuelves al menú principal.
 
 ## Pruebas
 
@@ -31,4 +37,4 @@ Al abrir el menú por primera vez, el programa crea la carpeta `datos/` con cinc
 .\.venv\Scripts\python.exe pruebas.py
 ```
 
-Las pruebas usan una carpeta temporal. Ahí se puede comprobar, por ejemplo, que al volver a abrir el programa se lean las ciudades guardadas y que un archivo dañado se conserve para revisarlo.
+Las pruebas usan carpetas temporales. Además de la carga de archivos, comprueban el registro, las dos formas de buscar y el rechazo de RUT repetidos o datos incompletos.
