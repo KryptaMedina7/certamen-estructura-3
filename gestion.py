@@ -6,7 +6,22 @@ from archivos import CARPETA_DATOS, guardar_registros, leer_registros, turno_esc
 
 
 ARCHIVO_CLIENTES = CARPETA_DATOS / "clientes.json"
+ARCHIVO_BUSES = CARPETA_DATOS / "buses.json"
 CAMPOS_TEXTO = ("nombres", "apellido_paterno", "apellido_materno", "contacto")
+
+
+def entero_positivo(valor: str | int, campo: str) -> int:
+    if isinstance(valor, str) and re.fullmatch(r"[0-9]+", valor.strip()):
+        valor = int(valor.strip())
+
+    if type(valor) is not int or valor < 1:
+        raise ValueError(f"{campo} debe ser un entero positivo.")
+
+    return valor
+
+
+def siguiente_id(registros: list[dict], campo: str) -> int:
+    return max((registro[campo] for registro in registros), default=0) + 1
 
 
 def normalizar_rut(rut: str) -> str:
@@ -90,8 +105,7 @@ def registrar_cliente(datos: dict, ruta: Path = ARCHIVO_CLIENTES) -> dict:
         if buscar_secuencial(clientes, "rut", nuevo["rut"]) is not None:
             raise ValueError("Ya hay un cliente registrado con ese RUT.")
 
-        mayor_id = max((cliente["id_cliente"] for cliente in clientes), default=0)
-        nuevo["id_cliente"] = mayor_id + 1
+        nuevo["id_cliente"] = siguiente_id(clientes, "id_cliente")
         clientes.append(nuevo)
         guardar_registros(ruta, clientes)
 
@@ -102,11 +116,72 @@ def buscar_cliente(campo: str, consulta: str, ruta: Path = ARCHIVO_CLIENTES) -> 
     if campo == "rut":
         valor = normalizar_rut(consulta)
     elif campo == "id_cliente":
-        texto = consulta.strip()
-        if not re.fullmatch(r"[0-9]+", texto) or int(texto) < 1:
-            raise ValueError("El ID debe ser un entero positivo.")
-        valor = int(texto)
+        valor = entero_positivo(consulta, "El ID")
     else:
         raise ValueError("Elige buscar por RUT o por ID.")
 
     return buscar_secuencial(leer_clientes(ruta), campo, valor)
+
+
+def preparar_bus(datos: dict) -> dict:
+    patente = datos.get("patente")
+    if not isinstance(patente, str) or not patente.isascii():
+        raise ValueError("Revisa la patente del bus.")
+
+    # AB-CD 12 y abcd12 corresponden al mismo bus.
+    patente = re.sub(r"[\s-]", "", patente).upper()
+    if not re.fullmatch(r"[A-Z0-9]+", patente):
+        raise ValueError("La patente debe contener letras o números.")
+
+    capacidad = entero_positivo(datos.get("capacidad"), "La capacidad")
+    estado = datos.get("estado")
+    if isinstance(estado, str):
+        estado = "_".join(estado.lower().split())
+    if estado not in ("disponible", "no_disponible"):
+        raise ValueError("El estado debe ser disponible o no disponible.")
+
+    return {"patente": patente, "capacidad": capacidad, "estado": estado}
+
+
+def leer_buses(ruta: Path = ARCHIVO_BUSES) -> list[dict]:
+    buses = leer_registros(ruta) or []
+    ids = set()
+    patentes = set()
+
+    for bus in buses:
+        identificador = bus.get("id_bus")
+        if type(identificador) is not int or identificador < 1 or identificador in ids:
+            raise ValueError(f"Hay un ID de bus inválido o repetido en {ruta.name}.")
+
+        try:
+            bus.update(preparar_bus(bus))
+        except ValueError as error:
+            raise ValueError(f"Revisa el bus {identificador} en {ruta.name}. {error}") from error
+
+        if bus["patente"] in patentes:
+            raise ValueError(f"Hay una patente repetida en {ruta.name}.")
+
+        ids.add(identificador)
+        patentes.add(bus["patente"])
+
+    return buses
+
+
+def registrar_bus(datos: dict, ruta: Path = ARCHIVO_BUSES) -> dict:
+    nuevo = preparar_bus(datos)
+
+    with turno_escritura(ruta.parent):
+        buses = leer_buses(ruta)
+        if buscar_secuencial(buses, "patente", nuevo["patente"]) is not None:
+            raise ValueError("Ya hay un bus registrado con esa patente.")
+
+        nuevo["id_bus"] = siguiente_id(buses, "id_bus")
+        buses.append(nuevo)
+        guardar_registros(ruta, buses)
+
+    return nuevo
+
+
+def buscar_bus(consulta: str, ruta: Path = ARCHIVO_BUSES) -> dict | None:
+    identificador = entero_positivo(consulta, "El ID")
+    return buscar_secuencial(leer_buses(ruta), "id_bus", identificador)

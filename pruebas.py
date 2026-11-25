@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from archivos import cargar_datos, guardar_registros
+from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, leer_clientes, registrar_cliente
 from main import mostrar_listado_clientes
 
@@ -187,6 +188,75 @@ class PruebasClientes(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "clientes.json"):
             registrar_cliente(self.datos, self.ruta)
+
+        self.assertEqual(self.ruta.read_bytes(), antes)
+
+
+class PruebasBuses(unittest.TestCase):
+    def setUp(self) -> None:
+        temporal = TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.ruta = Path(temporal.name) / "buses.json"
+        self.datos = {"patente": " ab-cd 12 ", "capacidad": "12", "estado": "disponible"}
+
+    def test_listar_y_consultar_buses(self) -> None:
+        guardar_registros(self.ruta, [])
+        self.assertEqual(leer_buses(self.ruta), [])
+
+        registrar_bus(self.datos, self.ruta)
+        registrar_bus({"patente": "ef3456", "capacidad": 40, "estado": "NO DISPONIBLE"}, self.ruta)
+
+        esperados = [
+            {"id_bus": 1, "patente": "ABCD12", "capacidad": 12, "estado": "disponible"},
+            {"id_bus": 2, "patente": "EF3456", "capacidad": 40, "estado": "no_disponible"},
+        ]
+        antes = self.ruta.read_bytes()
+        self.assertEqual(leer_buses(self.ruta), esperados)
+        self.assertEqual(buscar_bus("2", self.ruta), esperados[1])
+        self.assertIsNone(buscar_bus("3", self.ruta))
+        self.assertEqual(self.ruta.read_bytes(), antes)
+
+    def test_patente_repetida(self) -> None:
+        registrar_bus(self.datos, self.ruta)
+        antes = self.ruta.read_bytes()
+
+        for patente in ("abcd12", "ABCD-12", "AB CD 12"):
+            with self.subTest(patente=patente), self.assertRaisesRegex(ValueError, "patente"):
+                registrar_bus({**self.datos, "patente": patente}, self.ruta)
+
+        self.assertEqual(self.ruta.read_bytes(), antes)
+
+    def test_datos_invalidos(self) -> None:
+        guardar_registros(self.ruta, [])
+        antes = self.ruta.read_bytes()
+
+        casos = {
+            "capacidad": (0, -1, 3.5, True, "1.5", "", "diez"),
+            "estado": ("", "ocupado", None),
+            "patente": ("", " - ", "AB/1234"),
+        }
+        for campo, valores in casos.items():
+            for valor in valores:
+                with self.subTest(campo=campo, valor=valor), self.assertRaises(ValueError):
+                    registrar_bus({**self.datos, campo: valor}, self.ruta)
+
+        for consulta in ("", "abc", "-1", "0", "1.5"):
+            with self.subTest(consulta=consulta), self.assertRaisesRegex(ValueError, "ID"):
+                buscar_bus(consulta, self.ruta)
+
+        self.assertEqual(self.ruta.read_bytes(), antes)
+
+    def test_ids_con_saltos(self) -> None:
+        guardar_registros(self.ruta, [{**self.datos, "capacidad": 12, "id_bus": 8}])
+        nuevo = registrar_bus({**self.datos, "patente": "GH3456"}, self.ruta)
+        self.assertEqual(nuevo["id_bus"], 9)
+
+    def test_registro_danado_se_conserva(self) -> None:
+        guardar_registros(self.ruta, [{"id_bus": 1, "patente": "ABCD12"}])
+        antes = self.ruta.read_bytes()
+
+        with self.assertRaisesRegex(ValueError, "buses.json"):
+            registrar_bus({**self.datos, "patente": "EF3456"}, self.ruta)
 
         self.assertEqual(self.ruta.read_bytes(), antes)
 

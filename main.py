@@ -1,6 +1,7 @@
 from colorama import Fore, init
 
 from archivos import cargar_datos
+from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, leer_clientes, registrar_cliente
 
 
@@ -77,11 +78,64 @@ def menu_clientes() -> None:
             print(Fore.RED + f"No se pudo completar la operación. {error}")
 
 
+def mostrar_bus(bus: dict) -> None:
+    estado = bus["estado"].replace("_", " ")
+    print(f"ID: {bus['id_bus']}   Patente: {bus['patente']}")
+    print(f"Capacidad: {bus['capacidad']}   Estado: {estado}")
+
+
+def menu_buses() -> None:
+    while True:
+        print(Fore.CYAN + "\nBuses")
+        print("1. Registrar bus")
+        print("2. Listar buses")
+        print("3. Consultar bus por ID")
+        print("0. Volver")
+
+        opcion = input("Elige una opción: ").strip()
+        if opcion == "0":
+            return
+
+        try:
+            if opcion == "1":
+                datos = {
+                    "patente": input("Patente: "),
+                    "capacidad": input("Capacidad de asientos: "),
+                    "estado": input("Estado (disponible o no disponible): "),
+                }
+                bus = registrar_bus(datos)
+                print(Fore.GREEN + f"Bus registrado con ID {bus['id_bus']}.")
+
+            elif opcion == "2":
+                buses = leer_buses()
+                print(Fore.CYAN + "\nListado de buses")
+                if not buses:
+                    print(Fore.YELLOW + "Todavía no hay buses registrados.")
+                for bus in buses:
+                    print()
+                    mostrar_bus(bus)
+
+            elif opcion == "3":
+                bus = buscar_bus(input("ID del bus: "))
+                if bus is None:
+                    print(Fore.YELLOW + "No se encontró un bus con ese ID.")
+                else:
+                    print(Fore.CYAN + "\nBus encontrado")
+                    mostrar_bus(bus)
+
+            else:
+                print(Fore.YELLOW + "Opción inválida. Escribe 1, 2, 3 o 0.")
+
+        except (ValueError, OSError) as error:
+            print(Fore.RED + f"No se pudo completar la operación. {error}")
+
+
 def menu(ciudades: list[dict]) -> None:
     while True:
         print(Fore.CYAN + "\nRutaSur Transportes")
         print("1. Consultar ciudades")
         print("2. Clientes")
+        print("3. Buses")
         print("0. Salir")
 
         opcion = input("Elige una opción: ").strip()
@@ -92,12 +146,15 @@ def menu(ciudades: list[dict]) -> None:
         elif opcion == "2":
             menu_clientes()
 
+        elif opcion == "3":
+            menu_buses()
+
         elif opcion == "0":
             print(Fore.GREEN + "Programa cerrado.")
             return
 
         else:
-            print(Fore.YELLOW + "Opción inválida. Escribe 1, 2 o 0.")
+            print(Fore.YELLOW + "Opción inválida. Escribe 1, 2, 3 o 0.")
 
 
 def main() -> int:

@@ -33,6 +33,12 @@ En ese mismo menú, elige `2` para buscar por RUT o `3` para buscar por ID. La b
 
 Con `4. Listar clientes` puedes ver el ID, RUT, nombre completo y contacto de todos los clientes en el orden en que están guardados. Si todavía no hay clientes, aparece un aviso. Con `0` vuelves al menú principal.
 
+## Buses
+
+En `3. Buses`, elige `1` para registrar la patente, la cantidad de asientos y el estado del bus (`disponible` o `no disponible`). La capacidad debe ser un entero mayor que cero. Al comparar patentes se ignoran los espacios, los guiones y las diferencias entre mayúsculas y minúsculas.
+
+Al guardar, el programa muestra el ID asignado. Elige `2` para listar los buses o `3` para consultar uno por ID. Los datos quedan en `buses.json` para la próxima vez que abras el programa.
+
 ## Pruebas
 
 ```powershell
@@ -40,3 +46,5 @@ Con `4. Listar clientes` puedes ver el ID, RUT, nombre completo y contacto de to
 ```
 
 Las pruebas usan carpetas temporales. Además de la carga de archivos, comprueban el registro, las dos formas de buscar, el listado vacío o con varios clientes y el rechazo de RUT repetidos o datos incompletos.
+
+Para los buses se comprueban el listado vacío y con varios registros, la consulta por ID y el rechazo de patentes repetidas, capacidades inválidas y estados desconocidos.
