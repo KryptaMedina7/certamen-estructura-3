@@ -1,7 +1,7 @@
 from colorama import Fore, init
 
 from archivos import cargar_datos
-from gestion import buscar_cliente, registrar_cliente
+from gestion import buscar_cliente, leer_clientes, registrar_cliente
 
 
 def mostrar_ciudades(ciudades: list[dict]) -> None:
@@ -13,10 +13,21 @@ def mostrar_ciudades(ciudades: list[dict]) -> None:
 
 
 def mostrar_cliente(cliente: dict) -> None:
-    print(Fore.CYAN + "\nCliente encontrado")
     print(f"ID: {cliente['id_cliente']}   RUT: {cliente['rut']}")
     print(f"Nombre: {cliente['nombres']} {cliente['apellido_paterno']} {cliente['apellido_materno']}")
     print(f"Contacto: {cliente['contacto']}")
+
+
+def mostrar_listado_clientes(clientes: list[dict]) -> None:
+    print(Fore.CYAN + "\nListado de clientes")
+
+    if not clientes:
+        print(Fore.YELLOW + "Todavía no hay clientes registrados.")
+        return
+
+    for cliente in clientes:
+        print()
+        mostrar_cliente(cliente)
 
 
 def menu_clientes() -> None:
@@ -25,6 +36,7 @@ def menu_clientes() -> None:
         print("1. Registrar cliente")
         print("2. Buscar por RUT")
         print("3. Buscar por ID")
+        print("4. Listar clientes")
         print("0. Volver")
 
         opcion = input("Elige una opción: ").strip()
@@ -52,10 +64,14 @@ def menu_clientes() -> None:
                 if cliente is None:
                     print(Fore.YELLOW + "No se encontró un cliente con ese dato.")
                 else:
+                    print(Fore.CYAN + "\nCliente encontrado")
                     mostrar_cliente(cliente)
 
+            elif opcion == "4":
+                mostrar_listado_clientes(leer_clientes())
+
             else:
-                print(Fore.YELLOW + "Opción inválida. Escribe 1, 2, 3 o 0.")
+                print(Fore.YELLOW + "Opción inválida. Escribe 1, 2, 3, 4 o 0.")
 
         except (ValueError, OSError) as error:
             print(Fore.RED + f"No se pudo completar la operación. {error}")

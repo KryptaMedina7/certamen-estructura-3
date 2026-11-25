@@ -25,11 +25,13 @@ La opción `1` muestra las seis ciudades en orden, desde Concepción (posición 
 
 Al abrir el menú por primera vez, el programa crea la carpeta `datos/` con cinco archivos JSON. El de ciudades trae el recorrido. Los de clientes, buses, viajes y pasajes empiezan vacíos.
 
-## Registrar o buscar un cliente
+## Clientes
 
 Entra a `2. Clientes` y elige `1` para registrar. El programa pide RUT, nombres, ambos apellidos y un contacto. Al guardar en `clientes.json`, muestra el ID asignado. Puedes escribir el RUT con o sin puntos y guion. El programa verifica el dígito final y avisa si ese RUT ya está registrado.
 
-En ese mismo menú, elige `2` para buscar por RUT o `3` para buscar por ID. La búsqueda secuencial revisa los clientes uno por uno hasta encontrar la coincidencia o llegar al final de la lista. Con `0` vuelves al menú principal.
+En ese mismo menú, elige `2` para buscar por RUT o `3` para buscar por ID. La búsqueda secuencial revisa los clientes uno por uno hasta encontrar la coincidencia o llegar al final de la lista.
+
+Con `4. Listar clientes` puedes ver el ID, RUT, nombre completo y contacto de todos los clientes en el orden en que están guardados. Si todavía no hay clientes, aparece un aviso. Con `0` vuelves al menú principal.
 
 ## Pruebas
 
@@ -37,4 +39,4 @@ En ese mismo menú, elige `2` para buscar por RUT o `3` para buscar por ID. La b
 .\.venv\Scripts\python.exe pruebas.py
 ```
 
-Las pruebas usan carpetas temporales. Además de la carga de archivos, comprueban el registro, las dos formas de buscar y el rechazo de RUT repetidos o datos incompletos.
+Las pruebas usan carpetas temporales. Además de la carga de archivos, comprueban el registro, las dos formas de buscar, el listado vacío o con varios clientes y el rechazo de RUT repetidos o datos incompletos.

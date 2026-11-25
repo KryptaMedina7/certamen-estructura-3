@@ -58,7 +58,7 @@ def preparar_cliente(datos: dict) -> dict:
     return cliente
 
 
-def leer_clientes(ruta: Path) -> list[dict]:
+def leer_clientes(ruta: Path = ARCHIVO_CLIENTES) -> list[dict]:
     clientes = leer_registros(ruta) or []
     ids = set()
     ruts = set()

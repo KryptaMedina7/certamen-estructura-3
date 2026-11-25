@@ -1,9 +1,12 @@
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from archivos import cargar_datos, guardar_registros
-from gestion import buscar_cliente, registrar_cliente
+from gestion import buscar_cliente, leer_clientes, registrar_cliente
+from main import mostrar_listado_clientes
 
 
 class PruebasArchivos(unittest.TestCase):
@@ -112,6 +115,42 @@ class PruebasClientes(unittest.TestCase):
             with self.subTest(rut=rut), self.assertRaisesRegex(ValueError, "registrado"):
                 registrar_cliente({**self.datos, "rut": rut}, self.ruta)
 
+        self.assertEqual(self.ruta.read_bytes(), antes)
+
+    def test_listado_sin_clientes(self) -> None:
+        guardar_registros(self.ruta, [])
+        salida = StringIO()
+
+        with redirect_stdout(salida):
+            mostrar_listado_clientes(leer_clientes(self.ruta))
+
+        self.assertIn("Todavía no hay clientes registrados.", salida.getvalue())
+        self.assertNotIn("ID:", salida.getvalue())
+
+    def test_listado_con_varios_clientes(self) -> None:
+        registrar_cliente(self.datos, self.ruta)
+        otra_persona = {**self.datos, "rut": "10.000.004-0", "contacto": "otra@example.test"}
+        registrar_cliente(otra_persona, self.ruta)
+
+        antes = self.ruta.read_bytes()
+        salida = StringIO()
+
+        with redirect_stdout(salida):
+            mostrar_listado_clientes(leer_clientes(self.ruta))
+
+        # Dos personas pueden tener el mismo nombre y ambas deben aparecer.
+        filas = [
+            linea for linea in salida.getvalue().splitlines()
+            if linea.startswith(("ID:", "Nombre:", "Contacto:"))
+        ]
+        self.assertEqual(filas, [
+            "ID: 1   RUT: 10000013-K",
+            "Nombre: Ana Sofía Del Río Pérez",
+            "Contacto: ana@example.test",
+            "ID: 2   RUT: 10000004-0",
+            "Nombre: Ana Sofía Del Río Pérez",
+            "Contacto: otra@example.test",
+        ])
         self.assertEqual(self.ruta.read_bytes(), antes)
 
     def test_rechazar_campos_vacios_y_rut_invalido(self) -> None:
