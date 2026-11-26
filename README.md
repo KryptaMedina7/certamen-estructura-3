@@ -1,19 +1,22 @@
 # RutaSur Transportes
 
-Certamen 3 de Estructuras de Datos de la UTFSM, por Benjamín Petit-Laurent.
+Certamen 3 de Estructuras de Datos de la UTFSM, por Benjamín Petit-Laurent. Entrega individual autorizada por el profesor.
 
-La idea es hacer un programa de consola en Python para vender pasajes de bus entre Concepción y Santiago. Como hay paradas intermedias, un asiento se puede vender por tramos. Por ejemplo, si una persona viaja de Concepción a Chillán, otra puede subir en Chillán y usar ese mismo asiento hasta Talca.
+RutaSur es un programa de consola en Python para vender pasajes de bus entre Concepción y Santiago. Como hay paradas intermedias, un asiento se puede vender por tramos. Por ejemplo, si una persona viaja de Concepción a Chillán, otra puede subir en Chillán y usar ese mismo asiento hasta Talca.
 
 ## Ejecutar el programa
 
-El proyecto usa Python 3.11 o superior. La primera vez, abre PowerShell en esta carpeta y prepara el entorno.
+El proyecto usa Python 3.11 o superior. La primera vez, abre PowerShell en la carpeta del proyecto. Comprueba la versión de Python, crea el entorno e instala Colorama para los colores del menú.
 
 ```powershell
+python --version
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Para abrir el menú, ejecuta este comando.
+Si tienes el lanzador de Python para Windows y `python` abre Microsoft Store, usa `py -3 --version` y `py -3 -m venv .venv`. Después puedes usar la misma ruta `.\.venv\Scripts\python.exe` para los demás comandos.
+
+Para empezar con los registros vacíos, abre el menú con el comando de abajo. Si quieres partir con ventas ya cargadas, ve primero a [Probar con datos de ejemplo](#probar-con-datos-de-ejemplo).
 
 ```powershell
 .\.venv\Scripts\python.exe main.py
@@ -36,11 +39,27 @@ Copy-Item -LiteralPath .\datos_demo -Destination .\datos -Recurse
 
 En `4. Viajes`, abre el reporte con `8` y elige el viaje `1`. El pasaje 2 de Chillán a Talca aparece anulado y la recaudación es de $32.000. En la opción `5` puedes comprobar que el asiento 12 está libre de Chillán a Talca y ocupado de Concepción a Chillán y de Talca a Santiago. En el viaje `2`, la nómina por asiento muestra a dos pasajeros distintos en el asiento 2.
 
+## Cómo está organizado
+
+| Archivo | Qué hace |
+| --- | --- |
+| `main.py` | Muestra los menús, lee lo que se escribe en consola y presenta los resultados y avisos con Colorama. |
+| `archivos.py` | Prepara los cinco JSON al iniciar, comprueba el catálogo de ciudades y lee y guarda los registros. |
+| `gestion.py` | Registra y busca clientes y buses. Valida el RUT, la patente y los datos obligatorios. |
+| `viajes.py` | Programa salidas, comprueba el sentido de cada tramo y calcula su tarifa. |
+| `pasajes.py` | Consulta asientos, vende y anula pasajes, calcula la recaudación y arma la nómina de cada viaje. |
+| `algoritmos.py` | Implementa la búsqueda secuencial y el Bubble Sort que ordena la nómina. |
+| `pruebas.py` | Ejecuta las pruebas automáticas con `unittest` en carpetas temporales. |
+
+Cada JSON guarda una lista y cada registro es un diccionario. `clientes.json` identifica a cada persona por `id_cliente` y `buses.json` identifica cada bus por `id_bus`. En `ciudades.json`, el ID identifica la parada y la posición indica su orden en el recorrido.
+
+Un registro de `viajes.json` apunta a su bus y a las dos ciudades de los extremos. Un registro de `pasajes.json` apunta al viaje, al cliente y a las ciudades donde sube y baja el pasajero. Por eso, para mostrar la nómina se puede buscar el nombre con el ID del cliente. El valor pagado y el estado sí se guardan en el pasaje y se usan en el reporte.
+
 ## Clientes
 
 Entra a `2. Clientes` y elige `1` para registrar. El programa pide RUT, nombres, ambos apellidos y un contacto. Al guardar en `clientes.json`, muestra el ID asignado. Puedes escribir el RUT con o sin puntos y guion. El programa verifica el dígito final y avisa si ese RUT ya está registrado.
 
-En ese mismo menú, elige `2` para buscar por RUT o `3` para buscar por ID. La búsqueda secuencial revisa los clientes uno por uno hasta encontrar la coincidencia o llegar al final de la lista.
+En ese mismo menú, elige `2` para buscar por RUT o `3` para buscar por ID. La búsqueda secuencial revisa los clientes uno por uno hasta encontrar la coincidencia o llegar al final de la lista. Sirve para ambas consultas porque funciona con los registros tal como se guardaron, aunque vengan en distinto orden. En el peor caso revisa los `n` registros, por lo que su costo es O(n).
 
 Con `4. Listar clientes` puedes ver el ID, RUT, nombre completo y contacto de todos los clientes en el orden en que están guardados. Si todavía no hay clientes, aparece un aviso. Con `0` vuelves al menú principal.
 
@@ -74,7 +93,7 @@ Con `8. Reporte de pasajes y recaudación` eliges un viaje por su ID. Cada fila 
 
 En `9. Nómina de pasajeros` eliges un viaje. Sale una fila por pasaje vigente, con el asiento, ambos apellidos, los nombres y las ciudades donde sube y baja esa persona. Si dos pasajeros usan el asiento 10 en tramos consecutivos, se ven las dos filas.
 
-La nómina se ordena en memoria con Bubble Sort. En cada pasada se comparan dos filas vecinas y se intercambian si están al revés. Si una pasada termina sin intercambios, la lista ya está ordenada. Elegí este algoritmo porque en una nómina de bus es fácil seguir las comparaciones y usar el mismo procedimiento para los tres órdenes. Los JSON conservan el orden de venta.
+La nómina se ordena en memoria con Bubble Sort. En cada pasada se comparan dos filas vecinas y se intercambian si están al revés. Si una pasada termina sin intercambios, la lista ya está ordenada. Elegí este algoritmo porque en una nómina de bus es fácil seguir las comparaciones y usar el mismo procedimiento para los tres órdenes. Con `n` pasajeros, hace una pasada si las filas ya vienen ordenadas y puede llegar a O(n²) comparaciones en el peor caso. Los JSON conservan el orden de venta.
 
 | Orden elegido | Desempates, de izquierda a derecha |
 | --- | --- |
@@ -95,3 +114,7 @@ Las pruebas usan carpetas temporales. Además de la carga de archivos, comprueba
 Para los buses se comprueban el listado vacío y con varios registros, la consulta por ID y el rechazo de patentes repetidas, capacidades inválidas y estados desconocidos.
 
 Para los viajes se prueban ambos sentidos, la lectura después de guardar, las salidas simultáneas y el rechazo de datos o asignaciones inválidas.
+
+Para los pasajes se prueban las tarifas, el rechazo de ventas que se cruzan y el uso del mismo asiento cuando un pasajero baja justo donde sube otro. También se comprueba que al anular se libera solo ese tramo, que una segunda anulación se rechaza y que la recaudación suma solo las ventas vigentes. En la nómina se verifican los tres órdenes, los empates y las filas de pasajeros que comparten asiento en distintos tramos.
+
+Los pasos de la prueba desde un clon limpio, la salida de las 47 pruebas y los resultados que se vieron en el menú están en la [evidencia de ejecución](EVIDENCIA_PRUEBAS.md).
