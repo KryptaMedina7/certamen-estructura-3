@@ -53,6 +53,8 @@ El recorrido tiene cinco segmentos. Por cada segmento que queda sin recorrer se 
 
 En `5. Consultar asientos por tramo` eliges el viaje, la ciudad de embarque y la de bajada. El menú muestra los números y las cantidades de asientos disponibles y ocupados para todo ese tramo. Si un pasajero baja en Chillán, el asiento puede volver a usarse desde Chillán.
 
+Con `6. Vender pasaje` eliges un viaje y un cliente registrado. Indica dónde sube y baja, elige un asiento libre y revisa el precio. Al confirmar con `s`, la venta queda guardada en `pasajes.json` y aparece el número de pasaje. Con `n` puedes volver sin comprar.
+
 ## Pruebas
 
 ```powershell

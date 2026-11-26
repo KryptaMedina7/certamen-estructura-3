@@ -4,11 +4,11 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from archivos import cargar_datos, ciudades_iniciales, guardar_registros
+from archivos import cargar_datos, ciudades_iniciales, guardar_registros, leer_registros
 from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, leer_clientes, registrar_cliente
 from main import mostrar_listado_clientes
-from pasajes import disponibilidad_por_tramo
+from pasajes import disponibilidad_por_tramo, vender_pasaje
 from viajes import calcular_tarifa, cargar_agenda, programar_viaje
 
 
@@ -451,6 +451,74 @@ class PruebasDisponibilidad(unittest.TestCase):
             guardar_registros(self.ruta, [{**pasaje, campo: valor}])
             with self.subTest(campo=campo), self.assertRaisesRegex(ValueError, "pasajes.json"):
                 self.consultar(self.ida, 20, 6)
+
+
+class PruebasVenta(unittest.TestCase):
+    def setUp(self) -> None:
+        temporal = TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.carpeta = Path(temporal.name)
+        self.ruta = self.carpeta / "pasajes.json"
+        cargar_datos(self.carpeta)
+
+        registrar_cliente({
+            "rut": "12345678-5", "nombres": "Ana", "apellido_paterno": "Soto",
+            "apellido_materno": "Díaz", "contacto": "ana@example.com",
+        }, self.carpeta / "clientes.json")
+        registrar_bus({"patente": "ABCD12", "capacidad": 2, "estado": "disponible"},
+                      self.carpeta / "buses.json")
+        viaje = {
+            "id_bus": 1, "fecha": "2026-11-27", "hora": "09:00",
+            "id_origen": 1, "id_destino": 6, "tarifa_base": 10005,
+        }
+        programar_viaje(viaje, self.carpeta)
+        programar_viaje({**viaje, "hora": "18:00", "id_origen": 6, "id_destino": 1}, self.carpeta)
+        self.venta = {"id_cliente": 1, "id_viaje": 1, "id_origen": 2, "id_destino": 4, "asiento": 2}
+
+    def test_se_guarda_el_asiento_elegido_y_la_tarifa(self) -> None:
+        pasaje = vender_pasaje({**self.venta, "asiento": "2"}, self.carpeta)
+        esperado = {**self.venta, "id_pasaje": 1, "valor": 7004, "estado": "vigente"}
+        self.assertEqual(pasaje, esperado)
+        self.assertEqual(cargar_datos(self.carpeta)["pasajes"], [esperado])
+
+    def test_se_rechaza_el_cruce_y_se_admite_el_relevo(self) -> None:
+        primero = vender_pasaje(self.venta, self.carpeta)
+        antes = self.ruta.read_bytes()
+        with self.assertRaisesRegex(ValueError, "ocupado"):
+            vender_pasaje({**self.venta, "id_origen": 3, "id_destino": 5}, self.carpeta)
+        self.assertEqual(self.ruta.read_bytes(), antes)
+
+        relevo = vender_pasaje({**self.venta, "id_origen": 4, "id_destino": 6}, self.carpeta)
+        vuelta = vender_pasaje({**self.venta, "id_viaje": 2, "id_origen": 4, "id_destino": 2}, self.carpeta)
+        self.assertEqual([p["id_pasaje"] for p in (primero, relevo, vuelta)], [1, 2, 3])
+        self.assertEqual(leer_registros(self.ruta), [primero, relevo, vuelta])
+
+    def test_el_anulado_conserva_su_id_y_libera_el_asiento(self) -> None:
+        anulado = {**self.venta, "id_pasaje": 9, "valor": 7004, "estado": "anulado"}
+        guardar_registros(self.ruta, [anulado])
+        nuevo = vender_pasaje(self.venta, self.carpeta)
+        self.assertEqual(nuevo["id_pasaje"], 10)
+        self.assertEqual(leer_registros(self.ruta), [anulado, nuevo])
+
+    def test_venta_invalida_conserva_el_archivo(self) -> None:
+        antes = self.ruta.read_bytes()
+        casos = (
+            {"id_cliente": 99}, {"id_viaje": 99}, {"id_origen": 7},
+            {"id_origen": 4}, {"id_origen": 5}, {"asiento": 0},
+            {"asiento": 3}, {"asiento": "1.5"},
+        )
+        for cambio in casos:
+            with self.subTest(cambio=cambio), self.assertRaises(ValueError):
+                vender_pasaje({**self.venta, **cambio}, self.carpeta)
+            self.assertEqual(self.ruta.read_bytes(), antes)
+
+    def test_id_repetido_conserva_las_ventas_anteriores(self) -> None:
+        viejo = {**self.venta, "id_pasaje": 4, "valor": 7004, "estado": "anulado"}
+        guardar_registros(self.ruta, [viejo, viejo])
+        antes = self.ruta.read_bytes()
+        with self.assertRaisesRegex(ValueError, "ID de pasaje"):
+            vender_pasaje(self.venta, self.carpeta)
+        self.assertEqual(self.ruta.read_bytes(), antes)
 
 
 if __name__ == "__main__":
