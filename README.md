@@ -59,6 +59,20 @@ En `7. Anular pasaje` ingresa el número que recibiste al comprar. Revisa el via
 
 Con `8. Reporte de pasajes y recaudación` eliges un viaje por su ID. Cada fila muestra el número del pasaje, su estado, el ID del cliente, el asiento, el tramo y el valor de la venta. El total suma lo que se cobró por los pasajes que siguen vigentes. Si todos están anulados o el viaje todavía no tiene ventas, el total es $0.
 
+### Nómina de pasajeros
+
+En `9. Nómina de pasajeros` eliges un viaje. Sale una fila por pasaje vigente, con el asiento, ambos apellidos, los nombres y las ciudades donde sube y baja esa persona. Si dos pasajeros usan el asiento 10 en tramos consecutivos, se ven las dos filas.
+
+La nómina se ordena en memoria con Bubble Sort. En cada pasada se comparan dos filas vecinas y se intercambian si están al revés. Si una pasada termina sin intercambios, la lista ya está ordenada. Elegí este algoritmo porque en una nómina de bus es fácil seguir las comparaciones y usar el mismo procedimiento para los tres órdenes. Los JSON conservan el orden de venta.
+
+| Orden elegido | Desempates, de izquierda a derecha |
+| --- | --- |
+| Apellido paterno | Apellido materno, nombres, asiento, ID de pasaje |
+| Nombres | Apellido paterno, apellido materno, asiento, ID de pasaje |
+| Asiento | Apellido paterno, apellido materno, nombres, ID de pasaje |
+
+Los asientos se comparan como números. Al comparar texto se ignoran mayúsculas y tildes de las vocales, y la ñ va entre la n y la o. Los nombres se muestran tal como se registraron.
+
 ## Pruebas
 
 ```powershell

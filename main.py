@@ -1,10 +1,10 @@
 from colorama import Fore, init
 
-from algoritmos import buscar_secuencial
+from algoritmos import buscar_secuencial, ordenar_nomina_burbuja
 from archivos import cargar_datos
 from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, entero_positivo, leer_clientes, registrar_cliente
-from pasajes import anular_pasaje, buscar_pasaje_vigente, leer_pasajes
+from pasajes import anular_pasaje, buscar_pasaje_vigente, leer_pasajes, nomina_por_viaje
 from pasajes import disponibilidad_por_tramo, reporte_por_viaje, validar_asiento, vender_pasaje
 from viajes import calcular_tarifa, cargar_agenda, programar_viaje
 
@@ -293,6 +293,30 @@ def mostrar_reporte_viaje(viaje: dict, ciudades: list[dict]) -> None:
     print(Fore.GREEN + f"Recaudación vigente: ${recaudacion}")
 
 
+def mostrar_nomina(viaje: dict, ciudades: list[dict]) -> None:
+    filas = nomina_por_viaje(viaje, ciudades)
+    print(Fore.CYAN + f"\nNómina de pasajeros del viaje {viaje['id_viaje']}")
+    if not filas:
+        print(Fore.YELLOW + "Este viaje no tiene pasajes vigentes.")
+        return
+
+    print("1. Apellido paterno")
+    print("2. Nombres")
+    print("3. Número de asiento")
+    print("0. Volver")
+    opcion = input("Ordenar por: ").strip()
+    if opcion == "0":
+        return
+    criterios = {"1": "apellido", "2": "nombres", "3": "asiento"}
+    if opcion not in criterios:
+        raise ValueError("Elige 1, 2, 3 o 0 para volver.")
+
+    print(Fore.CYAN + "Asiento | Apellido paterno | Apellido materno | Nombres | Embarque | Destino")
+    for fila in ordenar_nomina_burbuja(filas, criterios[opcion]):
+        print(f"{fila['asiento']} | {fila['apellido_paterno']} | {fila['apellido_materno']} | "
+              f"{fila['nombres']} | {fila['embarque']} | {fila['destino']}")
+
+
 def menu_viajes() -> None:
     while True:
         print(Fore.CYAN + "\nViajes")
@@ -304,13 +328,14 @@ def menu_viajes() -> None:
         print("6. Vender pasaje")
         print("7. Anular pasaje")
         print("8. Reporte de pasajes y recaudación")
+        print("9. Nómina de pasajeros")
         print("0. Volver")
 
         opcion = input("Elige una opción: ").strip()
         if opcion == "0":
             return
-        if opcion not in ("1", "2", "3", "4", "5", "6", "7", "8"):
-            print(Fore.YELLOW + "Opción inválida. Escribe un número del 0 al 8.")
+        if opcion not in ("1", "2", "3", "4", "5", "6", "7", "8", "9"):
+            print(Fore.YELLOW + "Opción inválida. Escribe un número del 0 al 9.")
             continue
 
         try:
@@ -329,11 +354,11 @@ def menu_viajes() -> None:
                 solicitar_anulacion(agenda["ciudades"])
 
             else:
-                if opcion in ("4", "5", "6", "8") and not agenda["viajes"]:
+                if opcion in ("4", "5", "6", "8", "9") and not agenda["viajes"]:
                     print(Fore.YELLOW + "Todavía no hay viajes programados.")
                     continue
 
-                if opcion in ("6", "8"):
+                if opcion in ("6", "8", "9"):
                     print(Fore.CYAN + "Viajes programados")
                     for viaje in agenda["viajes"]:
                         mostrar_viaje(viaje, agenda)
@@ -352,6 +377,8 @@ def menu_viajes() -> None:
                         solicitar_venta(viaje, agenda)
                     elif opcion == "8":
                         mostrar_reporte_viaje(viaje, agenda["ciudades"])
+                    elif opcion == "9":
+                        mostrar_nomina(viaje, agenda["ciudades"])
 
         except (ValueError, OSError) as error:
             print(Fore.RED + f"No se pudo completar la operación. {error}")
