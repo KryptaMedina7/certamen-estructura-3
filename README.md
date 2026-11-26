@@ -55,6 +55,10 @@ En `5. Consultar asientos por tramo` eliges el viaje, la ciudad de embarque y la
 
 Con `6. Vender pasaje` eliges un viaje y un cliente registrado. Indica dónde sube y baja, elige un asiento libre y revisa el precio. Al confirmar con `s`, la venta queda guardada en `pasajes.json` y aparece el número de pasaje. Con `n` puedes volver sin comprar.
 
+En `7. Anular pasaje` ingresa el número que recibiste al comprar. Revisa el viaje, el asiento y el tramo antes de confirmar con `s`. El pasaje queda guardado como `anulado`. Si anulas Chillán–Talca y otra persona tiene ese asiento de Talca a Santiago, su pasaje sigue vigente.
+
+Con `8. Reporte de pasajes y recaudación` eliges un viaje por su ID. Cada fila muestra el número del pasaje, su estado, el ID del cliente, el asiento, el tramo y el valor de la venta. El total suma lo que se cobró por los pasajes que siguen vigentes. Si todos están anulados o el viaje todavía no tiene ventas, el total es $0.
+
 ## Pruebas
 
 ```powershell

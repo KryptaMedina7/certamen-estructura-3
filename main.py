@@ -4,7 +4,8 @@ from algoritmos import buscar_secuencial
 from archivos import cargar_datos
 from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, entero_positivo, leer_clientes, registrar_cliente
-from pasajes import disponibilidad_por_tramo, validar_asiento, vender_pasaje
+from pasajes import anular_pasaje, buscar_pasaje_vigente, leer_pasajes
+from pasajes import disponibilidad_por_tramo, reporte_por_viaje, validar_asiento, vender_pasaje
 from viajes import calcular_tarifa, cargar_agenda, programar_viaje
 
 
@@ -245,6 +246,53 @@ def solicitar_venta(viaje: dict, agenda: dict[str, list[dict]]) -> None:
     print(Fore.GREEN + f"Venta guardada. Pasaje {pasaje['id_pasaje']}, asiento {asiento}, valor ${pasaje['valor']}.")
 
 
+def solicitar_anulacion(ciudades: list[dict]) -> None:
+    pasajes = leer_pasajes()
+    if not pasajes:
+        print(Fore.YELLOW + "Todavía no hay pasajes registrados.")
+        return
+
+    numero = input("Número del pasaje que quieres anular: ")
+    pasaje = buscar_pasaje_vigente(pasajes, numero)
+    origen = buscar_secuencial(ciudades, "id_ciudad", pasaje.get("id_origen"))
+    destino = buscar_secuencial(ciudades, "id_ciudad", pasaje.get("id_destino"))
+    if origen is None or destino is None:
+        raise ValueError("Revisa las ciudades del pasaje en pasajes.json.")
+
+    print(f"Pasaje {pasaje['id_pasaje']} | Viaje {pasaje.get('id_viaje')} | Asiento {pasaje.get('asiento')}")
+    print(f"{origen['nombre']} a {destino['nombre']}")
+    confirma = input("¿Confirmar la anulación? (s/n): ").strip().lower()
+    if confirma not in ("s", "sí", "si"):
+        print(Fore.YELLOW + "Anulación cancelada.")
+        return
+
+    anular_pasaje(pasaje["id_pasaje"])
+    print(Fore.GREEN + f"Pasaje {pasaje['id_pasaje']} anulado.")
+
+
+def mostrar_reporte_viaje(viaje: dict, ciudades: list[dict]) -> None:
+    pasajes, recaudacion = reporte_por_viaje(viaje["id_viaje"])
+    nombres = {ciudad["id_ciudad"]: ciudad["nombre"] for ciudad in ciudades}
+
+    print(Fore.CYAN + f"\nPasajes del viaje {viaje['id_viaje']}")
+    if not pasajes:
+        print("Este viaje todavía no tiene pasajes.")
+
+    for pasaje in pasajes:
+        numero = pasaje["id_pasaje"]
+        origen = nombres.get(entero_positivo(pasaje.get("id_origen"), "El ID de origen"))
+        destino = nombres.get(entero_positivo(pasaje.get("id_destino"), "El ID de destino"))
+        if origen is None or destino is None:
+            raise ValueError(f"Revisa las ciudades del pasaje {numero} en pasajes.json.")
+
+        cliente = entero_positivo(pasaje.get("id_cliente"), "El ID del cliente")
+        asiento = entero_positivo(pasaje.get("asiento"), "El asiento")
+        print(f"Pasaje {numero} | {pasaje['estado']} | Cliente {cliente} | Asiento {asiento} | "
+              f"{origen} a {destino} | ${pasaje['valor']}")
+
+    print(Fore.GREEN + f"Recaudación vigente: ${recaudacion}")
+
+
 def menu_viajes() -> None:
     while True:
         print(Fore.CYAN + "\nViajes")
@@ -254,13 +302,15 @@ def menu_viajes() -> None:
         print("4. Consultar tarifa por tramo")
         print("5. Consultar asientos por tramo")
         print("6. Vender pasaje")
+        print("7. Anular pasaje")
+        print("8. Reporte de pasajes y recaudación")
         print("0. Volver")
 
         opcion = input("Elige una opción: ").strip()
         if opcion == "0":
             return
-        if opcion not in ("1", "2", "3", "4", "5", "6"):
-            print(Fore.YELLOW + "Opción inválida. Escribe un número del 0 al 6.")
+        if opcion not in ("1", "2", "3", "4", "5", "6", "7", "8"):
+            print(Fore.YELLOW + "Opción inválida. Escribe un número del 0 al 8.")
             continue
 
         try:
@@ -275,12 +325,15 @@ def menu_viajes() -> None:
                 for viaje in agenda["viajes"]:
                     mostrar_viaje(viaje, agenda)
 
+            elif opcion == "7":
+                solicitar_anulacion(agenda["ciudades"])
+
             else:
-                if opcion in ("4", "5", "6") and not agenda["viajes"]:
+                if opcion in ("4", "5", "6", "8") and not agenda["viajes"]:
                     print(Fore.YELLOW + "Todavía no hay viajes programados.")
                     continue
 
-                if opcion == "6":
+                if opcion in ("6", "8"):
                     print(Fore.CYAN + "Viajes programados")
                     for viaje in agenda["viajes"]:
                         mostrar_viaje(viaje, agenda)
@@ -297,6 +350,8 @@ def menu_viajes() -> None:
                         consultar_asientos(viaje, agenda)
                     elif opcion == "6":
                         solicitar_venta(viaje, agenda)
+                    elif opcion == "8":
+                        mostrar_reporte_viaje(viaje, agenda["ciudades"])
 
         except (ValueError, OSError) as error:
             print(Fore.RED + f"No se pudo completar la operación. {error}")

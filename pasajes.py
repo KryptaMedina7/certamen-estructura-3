@@ -66,6 +66,17 @@ def validar_asiento(numero: str | int, disponibles: list[int], ocupados: list[in
     return asiento
 
 
+def leer_pasajes(ruta: Path = CARPETA_DATOS / "pasajes.json") -> list[dict]:
+    pasajes = leer_registros(ruta) or []
+    ids = set()
+    for pasaje in pasajes:
+        numero = pasaje.get("id_pasaje")
+        if type(numero) is not int or numero < 1 or numero in ids:
+            raise ValueError(f"Hay un ID de pasaje inválido o repetido en {ruta.name}.")
+        ids.add(numero)
+    return pasajes
+
+
 def vender_pasaje(datos: dict, carpeta: Path = CARPETA_DATOS) -> dict:
     id_cliente = entero_positivo(datos.get("id_cliente"), "El ID del cliente")
     id_viaje = entero_positivo(datos.get("id_viaje"), "El ID del viaje")
@@ -85,16 +96,9 @@ def vender_pasaje(datos: dict, carpeta: Path = CARPETA_DATOS) -> dict:
             raise ValueError("No existe un viaje con ese ID.")
 
         # Otra ventana pudo vender el asiento mientras se elegía en el menú.
-        pasajes = leer_registros(ruta) or []
+        pasajes = leer_pasajes(ruta)
         disponibles, ocupados = asientos_del_tramo(viaje, agenda, origen, destino, pasajes)
         asiento = validar_asiento(datos.get("asiento"), disponibles, ocupados)
-
-        ids = set()
-        for pasaje in pasajes:
-            numero = pasaje.get("id_pasaje")
-            if type(numero) is not int or numero < 1 or numero in ids:
-                raise ValueError("Hay un ID de pasaje inválido o repetido en pasajes.json.")
-            ids.add(numero)
 
         nuevo = {
             "id_pasaje": siguiente_id(pasajes, "id_pasaje"),
@@ -107,3 +111,52 @@ def vender_pasaje(datos: dict, carpeta: Path = CARPETA_DATOS) -> dict:
         guardar_registros(ruta, pasajes)
 
     return nuevo
+
+
+def buscar_pasaje_vigente(pasajes: list[dict], numero: str | int) -> dict:
+    numero = entero_positivo(numero, "El número de pasaje")
+    pasaje = buscar_secuencial(pasajes, "id_pasaje", numero)
+    if pasaje is None:
+        raise ValueError("No existe un pasaje con ese número.")
+    if pasaje.get("estado") == "anulado":
+        raise ValueError(f"El pasaje {numero} ya está anulado.")
+    if pasaje.get("estado") != "vigente":
+        raise ValueError(f"Revisa el estado del pasaje {numero} en pasajes.json.")
+    return pasaje
+
+
+def anular_pasaje(numero: str | int, carpeta: Path = CARPETA_DATOS) -> dict:
+    ruta = carpeta / "pasajes.json"
+    with turno_escritura(carpeta):
+        pasajes = leer_pasajes(ruta)
+        pasaje = buscar_pasaje_vigente(pasajes, numero)
+
+        # La disponibilidad se calcula a partir de los pasajes que siguen vigentes.
+        pasaje["estado"] = "anulado"
+        guardar_registros(ruta, pasajes)
+
+    return pasaje
+
+
+def reporte_por_viaje(id_viaje: int, ruta: Path = CARPETA_DATOS / "pasajes.json") -> tuple[list[dict], int]:
+    pasajes_del_viaje = []
+    recaudacion = 0
+
+    for pasaje in leer_pasajes(ruta):
+        viaje = pasaje.get("id_viaje")
+        if type(viaje) is not int or viaje < 1:
+            raise ValueError(f"Revisa el viaje del pasaje {pasaje['id_pasaje']} en {ruta.name}.")
+        if viaje != id_viaje:
+            continue
+
+        estado = pasaje.get("estado")
+        valor = pasaje.get("valor")
+        if estado not in ("vigente", "anulado") or type(valor) is not int or valor < 1:
+            raise ValueError(f"Revisa el estado y el valor del pasaje {pasaje['id_pasaje']} en {ruta.name}.")
+
+        pasajes_del_viaje.append(pasaje)
+        if estado == "vigente":
+            # Se usa el precio que quedó guardado al vender el pasaje.
+            recaudacion += valor
+
+    return pasajes_del_viaje, recaudacion
