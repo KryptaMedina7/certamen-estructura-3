@@ -1,0 +1,82 @@
+[
+  {
+    "id_pasaje": 1,
+    "id_cliente": 1,
+    "id_viaje": 1,
+    "id_origen": 1,
+    "id_destino": 2,
+    "asiento": 12,
+    "valor": 6000,
+    "estado": "vigente"
+  },
+  {
+    "id_pasaje": 2,
+    "id_cliente": 2,
+    "id_viaje": 1,
+    "id_origen": 2,
+    "id_destino": 4,
+    "asiento": 12,
+    "valor": 7000,
+    "estado": "anulado"
+  },
+  {
+    "id_pasaje": 3,
+    "id_cliente": 3,
+    "id_viaje": 1,
+    "id_origen": 4,
+    "id_destino": 6,
+    "asiento": 12,
+    "valor": 7000,
+    "estado": "vigente"
+  },
+  {
+    "id_pasaje": 4,
+    "id_cliente": 4,
+    "id_viaje": 1,
+    "id_origen": 1,
+    "id_destino": 6,
+    "asiento": 2,
+    "valor": 10000,
+    "estado": "vigente"
+  },
+  {
+    "id_pasaje": 5,
+    "id_cliente": 6,
+    "id_viaje": 1,
+    "id_origen": 2,
+    "id_destino": 6,
+    "asiento": 10,
+    "valor": 9000,
+    "estado": "vigente"
+  },
+  {
+    "id_pasaje": 6,
+    "id_cliente": 2,
+    "id_viaje": 2,
+    "id_origen": 6,
+    "id_destino": 5,
+    "asiento": 2,
+    "valor": 7200,
+    "estado": "vigente"
+  },
+  {
+    "id_pasaje": 7,
+    "id_cliente": 5,
+    "id_viaje": 2,
+    "id_origen": 5,
+    "id_destino": 3,
+    "asiento": 2,
+    "valor": 8400,
+    "estado": "vigente"
+  },
+  {
+    "id_pasaje": 8,
+    "id_cliente": 3,
+    "id_viaje": 2,
+    "id_origen": 6,
+    "id_destino": 1,
+    "asiento": 10,
+    "valor": 12000,
+    "estado": "vigente"
+  }
+]
