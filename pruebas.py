@@ -4,10 +4,11 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from archivos import cargar_datos, guardar_registros
+from archivos import cargar_datos, ciudades_iniciales, guardar_registros
 from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, leer_clientes, registrar_cliente
 from main import mostrar_listado_clientes
+from pasajes import disponibilidad_por_tramo
 from viajes import calcular_tarifa, cargar_agenda, programar_viaje
 
 
@@ -374,6 +375,82 @@ class PruebasViajes(unittest.TestCase):
         for viaje, embarque, bajada in casos:
             with self.subTest(embarque=embarque, bajada=bajada), self.assertRaises(ValueError):
                 calcular_tarifa(viaje, ciudades, embarque, bajada)
+
+
+class PruebasDisponibilidad(unittest.TestCase):
+    def setUp(self) -> None:
+        temporal = TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.ruta = Path(temporal.name) / "pasajes.json"
+
+        ciudades = ciudades_iniciales()
+        ciudades[0]["id_ciudad"] = 20
+        self.ida = {"id_viaje": 7, "id_bus": 3, "id_origen": 20, "id_destino": 6, "tarifa_base": 10000}
+        self.regreso = {**self.ida, "id_viaje": 8, "id_origen": 6, "id_destino": 20}
+        self.agenda = {"ciudades": ciudades, "buses": [{"id_bus": 3, "capacidad": 2}]}
+
+    def pasaje(self, viaje: dict, asiento: int, origen: int, destino: int, numero: int = 1) -> dict:
+        return {
+            "id_pasaje": numero, "id_cliente": numero, "id_viaje": viaje["id_viaje"],
+            "asiento": asiento, "id_origen": origen, "id_destino": destino, "estado": "vigente",
+            "valor": calcular_tarifa(viaje, self.agenda["ciudades"], origen, destino),
+        }
+
+    def consultar(self, viaje: dict, origen: int, destino: int) -> tuple[list[int], list[int]]:
+        return disponibilidad_por_tramo(viaje, self.agenda, origen, destino, self.ruta)
+
+    def test_sin_ventas_y_con_todos_ocupados(self) -> None:
+        guardar_registros(self.ruta, [])
+        self.assertEqual(self.consultar(self.ida, 20, 4), ([1, 2], []))
+
+        # En cada segmento hay un asiento libre, pero ninguno sirve para todo el tramo.
+        guardar_registros(self.ruta, [
+            self.pasaje(self.ida, 1, 20, 2),
+            self.pasaje(self.ida, 2, 2, 4, 2),
+        ])
+        self.assertEqual(self.consultar(self.ida, 20, 2), ([2], [1]))
+        self.assertEqual(self.consultar(self.ida, 2, 4), ([1], [2]))
+        self.assertEqual(self.consultar(self.ida, 20, 4), ([], [1, 2]))
+
+    def test_espacio_entre_dos_ventas_del_mismo_asiento(self) -> None:
+        guardar_registros(self.ruta, [
+            self.pasaje(self.ida, 1, 20, 2),
+            self.pasaje(self.ida, 1, 4, 6, 2),
+        ])
+        antes = self.ruta.read_bytes()
+        self.assertEqual(self.consultar(self.ida, 2, 4), ([1, 2], []))
+        self.assertEqual(self.consultar(self.ida, 3, 5), ([2], [1]))
+        self.assertEqual(self.consultar(self.ida, 20, 6), ([2], [1]))
+        self.assertEqual(self.ruta.read_bytes(), antes)
+
+    def test_identico_contenido_y_superpuesto(self) -> None:
+        guardar_registros(self.ruta, [self.pasaje(self.ida, 2, 2, 5)])
+        for origen, destino in ((2, 5), (3, 4), (20, 3), (4, 6)):
+            with self.subTest(origen=origen, destino=destino):
+                self.assertEqual(self.consultar(self.ida, origen, destino), ([1], [2]))
+
+    def test_otro_viaje_regreso_y_anulados(self) -> None:
+        pasaje = self.pasaje(self.regreso, 1, 6, 4)
+        guardar_registros(self.ruta, [pasaje])
+        self.assertEqual(self.consultar(self.ida, 4, 6), ([1, 2], []))
+        self.assertEqual(self.consultar(self.regreso, 5, 3), ([2], [1]))
+        self.assertEqual(self.consultar(self.regreso, 4, 20), ([1, 2], []))
+
+        pasaje["estado"] = "anulado"
+        guardar_registros(self.ruta, [pasaje])
+        self.assertEqual(self.consultar(self.regreso, 5, 3), ([1, 2], []))
+
+    def test_tramo_invalido(self) -> None:
+        for origen, destino in ((2, 2), (6, 20), (99, 6)):
+            with self.subTest(origen=origen, destino=destino), self.assertRaises(ValueError):
+                self.consultar(self.ida, origen, destino)
+
+    def test_pasaje_danado(self) -> None:
+        pasaje = self.pasaje(self.ida, 1, 2, 4)
+        for campo, valor in (("asiento", 3), ("estado", ""), ("id_destino", 99), ("id_viaje", None)):
+            guardar_registros(self.ruta, [{**pasaje, campo: valor}])
+            with self.subTest(campo=campo), self.assertRaisesRegex(ValueError, "pasajes.json"):
+                self.consultar(self.ida, 20, 6)
 
 
 if __name__ == "__main__":

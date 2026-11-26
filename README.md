@@ -51,6 +51,8 @@ Con `4. Consultar tarifa por tramo` eliges un viaje y las ciudades donde sube y 
 
 El recorrido tiene cinco segmentos. Por cada segmento que queda sin recorrer se descuenta el 10 % de la tarifa base del viaje. Por ejemplo, de Chillán a Talca se usan dos segmentos y quedan tres sin usar. Si la tarifa base es $10.000, el tramo cuesta $7.000. El precio se redondea al peso más cercano al final del cálculo y los medios pesos se redondean hacia arriba.
 
+En `5. Consultar asientos por tramo` eliges el viaje, la ciudad de embarque y la de bajada. El menú muestra los números y las cantidades de asientos disponibles y ocupados para todo ese tramo. Si un pasajero baja en Chillán, el asiento puede volver a usarse desde Chillán.
+
 ## Pruebas
 
 ```powershell

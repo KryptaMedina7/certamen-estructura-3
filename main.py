@@ -4,6 +4,7 @@ from algoritmos import buscar_secuencial
 from archivos import cargar_datos
 from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, entero_positivo, leer_clientes, registrar_cliente
+from pasajes import disponibilidad_por_tramo
 from viajes import calcular_tarifa, cargar_agenda, programar_viaje
 
 
@@ -174,7 +175,7 @@ def mostrar_viaje(viaje: dict, agenda: dict[str, list[dict]]) -> None:
     print(f"Tarifa base: ${viaje['tarifa_base']}")
 
 
-def consultar_tarifa(viaje: dict, ciudades: list[dict]) -> None:
+def pedir_tramo(viaje: dict, ciudades: list[dict]) -> tuple[str, str]:
     print(Fore.CYAN + "\nCiudades en el sentido del viaje")
     if viaje["id_origen"] != ciudades[0]["id_ciudad"]:
         ciudades = ciudades[::-1]
@@ -184,8 +185,23 @@ def consultar_tarifa(viaje: dict, ciudades: list[dict]) -> None:
 
     embarque = input("ID de la ciudad de embarque: ")
     bajada = input("ID de la ciudad de bajada: ")
+    return embarque, bajada
+
+
+def consultar_tarifa(viaje: dict, ciudades: list[dict]) -> None:
+    embarque, bajada = pedir_tramo(viaje, ciudades)
     valor = calcular_tarifa(viaje, ciudades, embarque, bajada)
     print(Fore.GREEN + f"Tarifa del tramo: ${valor}")
+
+
+def consultar_asientos(viaje: dict, agenda: dict[str, list[dict]]) -> None:
+    embarque, bajada = pedir_tramo(viaje, agenda["ciudades"])
+    disponibles, ocupados = disponibilidad_por_tramo(viaje, agenda, embarque, bajada)
+
+    print(Fore.CYAN + "\nAsientos para el tramo elegido")
+    for titulo, asientos in (("Disponibles", disponibles), ("Ocupados", ocupados)):
+        numeros = ", ".join(str(asiento) for asiento in asientos) or "ninguno"
+        print(f"{titulo} ({len(asientos)}): {numeros}")
 
 
 def menu_viajes() -> None:
@@ -195,13 +211,14 @@ def menu_viajes() -> None:
         print("2. Listar viajes")
         print("3. Consultar viaje por ID")
         print("4. Consultar tarifa por tramo")
+        print("5. Consultar asientos por tramo")
         print("0. Volver")
 
         opcion = input("Elige una opción: ").strip()
         if opcion == "0":
             return
-        if opcion not in ("1", "2", "3", "4"):
-            print(Fore.YELLOW + "Opción inválida. Escribe 1, 2, 3, 4 o 0.")
+        if opcion not in ("1", "2", "3", "4", "5"):
+            print(Fore.YELLOW + "Opción inválida. Escribe 1, 2, 3, 4, 5 o 0.")
             continue
 
         try:
@@ -217,7 +234,7 @@ def menu_viajes() -> None:
                     mostrar_viaje(viaje, agenda)
 
             else:
-                if opcion == "4" and not agenda["viajes"]:
+                if opcion in ("4", "5") and not agenda["viajes"]:
                     print(Fore.YELLOW + "Todavía no hay viajes programados.")
                     continue
 
@@ -229,6 +246,8 @@ def menu_viajes() -> None:
                     mostrar_viaje(viaje, agenda)
                     if opcion == "4":
                         consultar_tarifa(viaje, agenda["ciudades"])
+                    elif opcion == "5":
+                        consultar_asientos(viaje, agenda)
 
         except (ValueError, OSError) as error:
             print(Fore.RED + f"No se pudo completar la operación. {error}")
