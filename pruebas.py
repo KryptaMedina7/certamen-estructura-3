@@ -8,7 +8,7 @@ from archivos import cargar_datos, ciudades_iniciales, guardar_registros, leer_r
 from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, leer_clientes, registrar_cliente
 from main import mostrar_listado_clientes
-from pasajes import disponibilidad_por_tramo, vender_pasaje
+from pasajes import anular_pasaje, disponibilidad_por_tramo, reporte_por_viaje, vender_pasaje
 from viajes import calcular_tarifa, cargar_agenda, programar_viaje
 
 
@@ -519,6 +519,77 @@ class PruebasVenta(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ID de pasaje"):
             vender_pasaje(self.venta, self.carpeta)
         self.assertEqual(self.ruta.read_bytes(), antes)
+
+    def test_anular_el_tramo_intermedio_y_volver_a_venderlo(self) -> None:
+        primero = vender_pasaje({**self.venta, "id_origen": 1, "id_destino": 2}, self.carpeta)
+        medio = vender_pasaje(self.venta, self.carpeta)
+        ultimo = vender_pasaje({**self.venta, "id_origen": 4, "id_destino": 6}, self.carpeta)
+        otro_asiento = vender_pasaje({**self.venta, "asiento": 1}, self.carpeta)
+        anulado = anular_pasaje(str(medio["id_pasaje"]), self.carpeta)
+
+        self.assertEqual(anulado, {**medio, "estado": "anulado"})
+        self.assertEqual(cargar_datos(self.carpeta)["pasajes"], [primero, anulado, ultimo, otro_asiento])
+
+        agenda = cargar_agenda(self.carpeta)
+        viaje = agenda["viajes"][0]
+        self.assertEqual(disponibilidad_por_tramo(viaje, agenda, 2, 4, self.ruta), ([2], [1]))
+        for origen, destino in ((1, 2), (4, 6)):
+            with self.subTest(origen=origen, destino=destino):
+                self.assertEqual(disponibilidad_por_tramo(viaje, agenda, origen, destino, self.ruta), ([1], [2]))
+
+        nuevo = vender_pasaje(self.venta, self.carpeta)
+        self.assertGreater(nuevo["id_pasaje"], otro_asiento["id_pasaje"])
+        self.assertEqual(disponibilidad_por_tramo(viaje, agenda, 2, 4, self.ruta), ([], [1, 2]))
+
+    def test_anulacion_repetida_o_numero_invalido(self) -> None:
+        pasaje = vender_pasaje(self.venta, self.carpeta)
+        anular_pasaje(pasaje["id_pasaje"], self.carpeta)
+        vender_pasaje(self.venta, self.carpeta)
+        antes = self.ruta.read_bytes()
+
+        for numero, mensaje in ((1, "ya está anulado"), (99, "No existe"), ("abc", "entero positivo")):
+            with self.subTest(numero=numero), self.assertRaisesRegex(ValueError, mensaje):
+                anular_pasaje(numero, self.carpeta)
+            self.assertEqual(self.ruta.read_bytes(), antes)
+
+    def test_anulacion_con_estado_o_id_danado(self) -> None:
+        pasaje = vender_pasaje(self.venta, self.carpeta)
+        for registros in ([{**pasaje, "estado": "desconocido"}], [pasaje, pasaje]):
+            guardar_registros(self.ruta, registros)
+            antes = self.ruta.read_bytes()
+            with self.subTest(registros=registros), self.assertRaisesRegex(ValueError, "pasajes.json"):
+                anular_pasaje(pasaje["id_pasaje"], self.carpeta)
+            self.assertEqual(self.ruta.read_bytes(), antes)
+
+    def test_reporte_sin_ventas_y_con_todas_anuladas(self) -> None:
+        self.assertEqual(reporte_por_viaje(1, self.ruta), ([], 0))
+
+        primero = vender_pasaje(self.venta, self.carpeta)
+        segundo = vender_pasaje({**self.venta, "asiento": 1}, self.carpeta)
+        anulado_1 = anular_pasaje(primero["id_pasaje"], self.carpeta)
+        anulado_2 = anular_pasaje(segundo["id_pasaje"], self.carpeta)
+        self.assertEqual(reporte_por_viaje(1, self.ruta), ([anulado_1, anulado_2], 0))
+
+    def test_reporte_separa_viajes_y_suma_solo_los_vigentes(self) -> None:
+        primero = vender_pasaje(self.venta, self.carpeta)
+        segundo = vender_pasaje({**self.venta, "id_origen": 4, "id_destino": 6}, self.carpeta)
+        regreso = vender_pasaje({**self.venta, "id_viaje": 2, "id_origen": 6, "id_destino": 1}, self.carpeta)
+        self.assertEqual(reporte_por_viaje(1, self.ruta), ([primero, segundo], 14008))
+
+        anulado = anular_pasaje(primero["id_pasaje"], self.carpeta)
+        reemplazo = vender_pasaje({**self.venta, "id_origen": 3}, self.carpeta)
+        antes = self.ruta.read_bytes()
+        self.assertEqual(reporte_por_viaje(1, self.ruta), ([anulado, segundo, reemplazo], 13007))
+        self.assertEqual(reporte_por_viaje(2, self.ruta), ([regreso], 10005))
+        self.assertEqual(self.ruta.read_bytes(), antes)
+
+    def test_reporte_usa_el_precio_guardado(self) -> None:
+        pasaje = vender_pasaje(self.venta, self.carpeta)
+        ruta_viajes = self.carpeta / "viajes.json"
+        viajes = leer_registros(ruta_viajes)
+        viajes[0]["tarifa_base"] = 20000
+        guardar_registros(ruta_viajes, viajes)
+        self.assertEqual(reporte_por_viaje(1, self.ruta), ([pasaje], 7004))
 
 
 if __name__ == "__main__":
