@@ -4,11 +4,12 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from algoritmos import ordenar_nomina_burbuja, texto_alfabetico
 from archivos import cargar_datos, ciudades_iniciales, guardar_registros, leer_registros
 from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, leer_clientes, registrar_cliente
 from main import mostrar_listado_clientes
-from pasajes import anular_pasaje, disponibilidad_por_tramo, reporte_por_viaje, vender_pasaje
+from pasajes import anular_pasaje, disponibilidad_por_tramo, nomina_por_viaje, reporte_por_viaje, vender_pasaje
 from viajes import calcular_tarifa, cargar_agenda, programar_viaje
 
 
@@ -590,6 +591,85 @@ class PruebasVenta(unittest.TestCase):
         viajes[0]["tarifa_base"] = 20000
         guardar_registros(ruta_viajes, viajes)
         self.assertEqual(reporte_por_viaje(1, self.ruta), ([pasaje], 7004))
+
+
+class PruebasNomina(unittest.TestCase):
+    def setUp(self) -> None:
+        temporal = TemporaryDirectory()
+        self.addCleanup(temporal.cleanup)
+        self.carpeta = Path(temporal.name)
+        self.ciudades = cargar_datos(self.carpeta)["ciudades"]
+        for rut, nombres, paterno, materno in (
+            ("1-9", "Ana", "Pérez", "Soto"), ("2-7", "Álvaro", "Pérez", "Vega"),
+            ("3-5", "Ana", "Águila", "Díaz"), ("4-3", "ANA", "pérez", "Soto"),
+        ):
+            registrar_cliente({
+                "rut": rut, "nombres": nombres, "apellido_paterno": paterno,
+                "apellido_materno": materno, "contacto": "prueba@example.com",
+            }, self.carpeta / "clientes.json")
+
+        registrar_bus({"patente": "ABCD12", "capacidad": 12, "estado": "disponible"}, self.carpeta / "buses.json")
+        self.ida = programar_viaje({
+            "id_bus": 1, "fecha": "2026-11-27", "hora": "09:00",
+            "id_origen": 1, "id_destino": 6, "tarifa_base": 10000,
+        }, self.carpeta)
+        self.vuelta = programar_viaje({**self.ida, "hora": "18:00", "id_origen": 6, "id_destino": 1}, self.carpeta)
+
+    def vender(self, cliente: int, asiento: int, origen: int, destino: int, viaje: int = 1) -> dict:
+        return vender_pasaje({
+            "id_cliente": cliente, "id_viaje": viaje, "asiento": asiento,
+            "id_origen": origen, "id_destino": destino,
+        }, self.carpeta)
+
+    def test_tres_ordenes_con_empates(self) -> None:
+        self.vender(1, 10, 1, 2)
+        self.vender(4, 10, 2, 4)
+        self.vender(2, 2, 1, 4)
+        self.vender(3, 3, 4, 6)
+        self.vender(1, 2, 4, 6)
+
+        # El archivo está al revés para comprobar que el último desempate usa el ID.
+        ruta = self.carpeta / "pasajes.json"
+        guardar_registros(ruta, leer_registros(ruta)[::-1])
+        archivos = {ruta: ruta.read_bytes() for ruta in self.carpeta.glob("*.json")}
+        filas = nomina_por_viaje(self.ida, self.ciudades, self.carpeta)
+        for criterio, esperado in (
+            ("apellido", [4, 5, 1, 2, 3]), ("nombres", [3, 4, 5, 1, 2]), ("asiento", [5, 3, 4, 1, 2]),
+        ):
+            with self.subTest(criterio=criterio):
+                ordenadas = ordenar_nomina_burbuja(filas, criterio)
+                self.assertEqual([fila["id_pasaje"] for fila in ordenadas], esperado)
+        self.assertEqual([fila["id_pasaje"] for fila in filas], [5, 4, 3, 2, 1])
+        for ruta, antes in archivos.items():
+            self.assertEqual(ruta.read_bytes(), antes)
+
+    def test_asiento_repetido_con_destinos_distintos(self) -> None:
+        self.vender(2, 10, 1, 2)
+        self.vender(1, 10, 2, 4)
+        anulado = self.vender(3, 2, 2, 3)
+        anular_pasaje(anulado["id_pasaje"], self.carpeta)
+        self.vender(4, 10, 5, 3, self.vuelta["id_viaje"])
+
+        ida = nomina_por_viaje(self.ida, self.ciudades, self.carpeta)
+        self.assertEqual([(f["asiento"], f["nombres"], f["embarque"], f["destino"]) for f in ida], [
+            (10, "Álvaro", "Concepción", "Chillán"), (10, "Ana", "Chillán", "Talca"),
+        ])
+        vuelta = nomina_por_viaje(self.vuelta, self.ciudades, self.carpeta)
+        self.assertEqual(len(vuelta), 1)
+        self.assertEqual((vuelta[0]["nombres"], vuelta[0]["embarque"], vuelta[0]["destino"]),
+                         ("ANA", "Rancagua", "Linares"))
+
+    def test_nomina_vacia_y_solo_anulados(self) -> None:
+        self.assertEqual(nomina_por_viaje(self.ida, self.ciudades, self.carpeta), [])
+        vendido = self.vender(1, 1, 1, 6)
+        anular_pasaje(vendido["id_pasaje"], self.carpeta)
+        self.assertEqual(nomina_por_viaje(self.ida, self.ciudades, self.carpeta), [])
+
+    def test_acentos_y_enie(self) -> None:
+        self.assertEqual(texto_alfabetico("ÁNGELA"), texto_alfabetico("Angela"))
+        self.assertEqual(texto_alfabetico("Güemes"), texto_alfabetico("Guemes"))
+        self.assertLess(texto_alfabetico("Núñez"), texto_alfabetico("Ñanco"))
+        self.assertLess(texto_alfabetico("Ñanco"), texto_alfabetico("Orellana"))
 
 
 if __name__ == "__main__":

@@ -138,9 +138,8 @@ def anular_pasaje(numero: str | int, carpeta: Path = CARPETA_DATOS) -> dict:
     return pasaje
 
 
-def reporte_por_viaje(id_viaje: int, ruta: Path = CARPETA_DATOS / "pasajes.json") -> tuple[list[dict], int]:
+def leer_pasajes_del_viaje(id_viaje: int, ruta: Path) -> list[dict]:
     pasajes_del_viaje = []
-    recaudacion = 0
 
     for pasaje in leer_pasajes(ruta):
         viaje = pasaje.get("id_viaje")
@@ -155,8 +154,42 @@ def reporte_por_viaje(id_viaje: int, ruta: Path = CARPETA_DATOS / "pasajes.json"
             raise ValueError(f"Revisa el estado y el valor del pasaje {pasaje['id_pasaje']} en {ruta.name}.")
 
         pasajes_del_viaje.append(pasaje)
-        if estado == "vigente":
-            # Se usa el precio que quedó guardado al vender el pasaje.
-            recaudacion += valor
+    return pasajes_del_viaje
 
-    return pasajes_del_viaje, recaudacion
+
+def reporte_por_viaje(id_viaje: int, ruta: Path = CARPETA_DATOS / "pasajes.json") -> tuple[list[dict], int]:
+    pasajes = leer_pasajes_del_viaje(id_viaje, ruta)
+    recaudacion = sum(pasaje["valor"] for pasaje in pasajes if pasaje["estado"] == "vigente")
+    return pasajes, recaudacion
+
+
+def nomina_por_viaje(viaje: dict, ciudades: list[dict], carpeta: Path = CARPETA_DATOS) -> list[dict]:
+    clientes = {c["id_cliente"]: c for c in leer_clientes(carpeta / "clientes.json")}
+    paradas = {c["id_ciudad"]: c["nombre"] for c in ciudades}
+    filas = []
+
+    for pasaje in leer_pasajes_del_viaje(viaje["id_viaje"], carpeta / "pasajes.json"):
+        if pasaje["estado"] == "anulado":
+            continue
+
+        id_cliente = entero_positivo(pasaje.get("id_cliente"), "El ID del cliente")
+        cliente = clientes.get(id_cliente)
+        if cliente is None:
+            raise ValueError(f"No se encontró al cliente del pasaje {pasaje['id_pasaje']}.")
+
+        origen = entero_positivo(pasaje.get("id_origen"), "El ID de embarque")
+        destino = entero_positivo(pasaje.get("id_destino"), "El ID de bajada")
+        posiciones_del_tramo(viaje, ciudades, origen, destino)
+
+        # Cada pasaje aporta una fila, incluso si el asiento se usa en otro tramo.
+        filas.append({
+            "id_pasaje": pasaje["id_pasaje"],
+            "asiento": entero_positivo(pasaje.get("asiento"), "El asiento"),
+            "apellido_paterno": cliente["apellido_paterno"],
+            "apellido_materno": cliente["apellido_materno"],
+            "nombres": cliente["nombres"],
+            "embarque": paradas[origen],
+            "destino": paradas[destino],
+        })
+
+    return filas
