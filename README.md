@@ -25,6 +25,17 @@ La opción `1` muestra las seis ciudades en orden, desde Concepción (posición 
 
 Al abrir el menú por primera vez, el programa crea la carpeta `datos/` con cinco archivos JSON. El de ciudades trae el recorrido. Los de clientes, buses, viajes y pasajes empiezan vacíos.
 
+## Probar con datos de ejemplo
+
+La carpeta `datos_demo/` trae seis clientes ficticios, dos buses y dos viajes con pasajes. En una copia nueva del proyecto, prepara el entorno y ejecuta estos comandos antes de abrir el menú por primera vez. Así el programa trabaja sobre una copia de los ejemplos en `datos/`.
+
+```powershell
+Copy-Item -LiteralPath .\datos_demo -Destination .\datos -Recurse
+.\.venv\Scripts\python.exe main.py
+```
+
+En `4. Viajes`, abre el reporte con `8` y elige el viaje `1`. El pasaje 2 de Chillán a Talca aparece anulado y la recaudación es de $32.000. En la opción `5` puedes comprobar que el asiento 12 está libre de Chillán a Talca y ocupado de Concepción a Chillán y de Talca a Santiago. En el viaje `2`, la nómina por asiento muestra a dos pasajeros distintos en el asiento 2.
+
 ## Clientes
 
 Entra a `2. Clientes` y elige `1` para registrar. El programa pide RUT, nombres, ambos apellidos y un contacto. Al guardar en `clientes.json`, muestra el ID asignado. Puedes escribir el RUT con o sin puntos y guion. El programa verifica el dígito final y avisa si ese RUT ya está registrado.

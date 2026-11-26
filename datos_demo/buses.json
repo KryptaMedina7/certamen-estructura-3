@@ -1,0 +1,14 @@
+[
+  {
+    "patente": "BXTR12",
+    "capacidad": 12,
+    "estado": "disponible",
+    "id_bus": 1
+  },
+  {
+    "patente": "KPLR24",
+    "capacidad": 24,
+    "estado": "no_disponible",
+    "id_bus": 2
+  }
+]
