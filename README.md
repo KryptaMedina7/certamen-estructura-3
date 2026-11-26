@@ -47,6 +47,10 @@ Dos buses pueden salir a la misma hora. Si intentas asignar el mismo bus dos vec
 
 Con `2` puedes ver los viajes programados y con `3` buscar uno por ID. En `viajes.json` se guardan los ID del bus y de ambas ciudades. Al consultar el viaje, el menú busca la patente y los nombres de las ciudades con esos ID.
 
+Con `4. Consultar tarifa por tramo` eliges un viaje y las ciudades donde sube y baja el pasajero. El menú muestra los ID en el orden en que el bus visita las paradas. Subida y bajada deben ser distintas y seguir ese orden.
+
+El recorrido tiene cinco segmentos. Por cada segmento que queda sin recorrer se descuenta el 10 % de la tarifa base del viaje. Por ejemplo, de Chillán a Talca se usan dos segmentos y quedan tres sin usar. Si la tarifa base es $10.000, el tramo cuesta $7.000. El precio se redondea al peso más cercano al final del cálculo y los medios pesos se redondean hacia arriba.
+
 ## Pruebas
 
 ```powershell

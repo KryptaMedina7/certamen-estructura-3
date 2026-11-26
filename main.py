@@ -4,7 +4,7 @@ from algoritmos import buscar_secuencial
 from archivos import cargar_datos
 from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, entero_positivo, leer_clientes, registrar_cliente
-from viajes import cargar_agenda, programar_viaje
+from viajes import calcular_tarifa, cargar_agenda, programar_viaje
 
 
 def mostrar_ciudades(ciudades: list[dict]) -> None:
@@ -174,19 +174,34 @@ def mostrar_viaje(viaje: dict, agenda: dict[str, list[dict]]) -> None:
     print(f"Tarifa base: ${viaje['tarifa_base']}")
 
 
+def consultar_tarifa(viaje: dict, ciudades: list[dict]) -> None:
+    print(Fore.CYAN + "\nCiudades en el sentido del viaje")
+    if viaje["id_origen"] != ciudades[0]["id_ciudad"]:
+        ciudades = ciudades[::-1]
+
+    for ciudad in ciudades:
+        print(f"ID {ciudad['id_ciudad']}: {ciudad['nombre']}")
+
+    embarque = input("ID de la ciudad de embarque: ")
+    bajada = input("ID de la ciudad de bajada: ")
+    valor = calcular_tarifa(viaje, ciudades, embarque, bajada)
+    print(Fore.GREEN + f"Tarifa del tramo: ${valor}")
+
+
 def menu_viajes() -> None:
     while True:
         print(Fore.CYAN + "\nViajes")
         print("1. Programar viaje")
         print("2. Listar viajes")
         print("3. Consultar viaje por ID")
+        print("4. Consultar tarifa por tramo")
         print("0. Volver")
 
         opcion = input("Elige una opción: ").strip()
         if opcion == "0":
             return
-        if opcion not in ("1", "2", "3"):
-            print(Fore.YELLOW + "Opción inválida. Escribe 1, 2, 3 o 0.")
+        if opcion not in ("1", "2", "3", "4"):
+            print(Fore.YELLOW + "Opción inválida. Escribe 1, 2, 3, 4 o 0.")
             continue
 
         try:
@@ -202,12 +217,18 @@ def menu_viajes() -> None:
                     mostrar_viaje(viaje, agenda)
 
             else:
+                if opcion == "4" and not agenda["viajes"]:
+                    print(Fore.YELLOW + "Todavía no hay viajes programados.")
+                    continue
+
                 identificador = entero_positivo(input("ID del viaje: "), "El ID")
                 viaje = buscar_secuencial(agenda["viajes"], "id_viaje", identificador)
                 if viaje is None:
                     print(Fore.YELLOW + "No se encontró un viaje con ese ID.")
                 else:
                     mostrar_viaje(viaje, agenda)
+                    if opcion == "4":
+                        consultar_tarifa(viaje, agenda["ciudades"])
 
         except (ValueError, OSError) as error:
             print(Fore.RED + f"No se pudo completar la operación. {error}")

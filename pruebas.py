@@ -8,7 +8,7 @@ from archivos import cargar_datos, guardar_registros
 from gestion import buscar_bus, leer_buses, registrar_bus
 from gestion import buscar_cliente, leer_clientes, registrar_cliente
 from main import mostrar_listado_clientes
-from viajes import cargar_agenda, programar_viaje
+from viajes import calcular_tarifa, cargar_agenda, programar_viaje
 
 
 class PruebasArchivos(unittest.TestCase):
@@ -337,6 +337,43 @@ class PruebasViajes(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "viajes.json"):
             programar_viaje(self.ida, self.carpeta)
         self.assertEqual(ruta.read_bytes(), antes)
+
+    def test_tarifas_del_enunciado(self) -> None:
+        ciudades = cargar_agenda(self.carpeta)["ciudades"]
+        regreso = {**self.ida, "id_origen": 27, "id_destino": 15}
+        casos = [
+            (self.ida, 15, 27, 10000),  # Concepción a Santiago
+            (self.ida, 2, 27, 9000),    # Chillán a Santiago
+            (regreso, 27, 5, 6000),     # Santiago a Rancagua
+            (self.ida, 15, 4, 8000),    # Concepción a Talca
+            (self.ida, 2, 4, 7000),     # Chillán a Talca
+            (regreso, 4, 3, 6000),      # Talca a Linares
+        ]
+        for viaje, embarque, bajada, esperado in casos:
+            with self.subTest(embarque=embarque, bajada=bajada):
+                self.assertEqual(calcular_tarifa(viaje, ciudades, embarque, bajada), esperado)
+
+    def test_tarifa_configurable_y_redondeo(self) -> None:
+        ciudades = cargar_agenda(self.carpeta)["ciudades"]
+        ida = {**self.ida, "tarifa_base": 10005}
+        regreso = {**ida, "id_origen": 27, "id_destino": 15}
+
+        # El 70 % de 10005 es 7003,5 pesos, en ambos sentidos.
+        self.assertEqual(calcular_tarifa(ida, ciudades, 2, 4), 7004)
+        self.assertEqual(calcular_tarifa(regreso, ciudades, 4, 2), 7004)
+        self.assertEqual(calcular_tarifa(ida, ciudades, 15, 27), 10005)
+        self.assertEqual(calcular_tarifa({**ida, "tarifa_base": 10004}, ciudades, 2, 3), 6002)
+
+    def test_tarifa_rechaza_tramos_invalidos(self) -> None:
+        ciudades = cargar_agenda(self.carpeta)["ciudades"]
+        regreso = {**self.ida, "id_origen": 27, "id_destino": 15}
+        casos = [
+            (self.ida, 2, 2), (self.ida, 4, 2), (regreso, 2, 4),
+            (self.ida, 99, 27), (regreso, 27, 99), (self.ida, "abc", 27), (self.ida, 2, True),
+        ]
+        for viaje, embarque, bajada in casos:
+            with self.subTest(embarque=embarque, bajada=bajada), self.assertRaises(ValueError):
+                calcular_tarifa(viaje, ciudades, embarque, bajada)
 
 
 if __name__ == "__main__":

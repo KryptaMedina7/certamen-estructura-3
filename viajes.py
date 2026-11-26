@@ -91,3 +91,36 @@ def programar_viaje(datos: dict, carpeta: Path = CARPETA_DATOS) -> dict:
         guardar_registros(carpeta / "viajes.json", viajes)
 
     return nuevo
+
+
+def posiciones_del_tramo(
+    viaje: dict, ciudades: list[dict], embarque: str | int, bajada: str | int
+) -> tuple[int, int]:
+    embarque = entero_positivo(embarque, "El ID de embarque")
+    bajada = entero_positivo(bajada, "El ID de bajada")
+    posiciones = {ciudad["id_ciudad"]: ciudad["posicion"] for ciudad in ciudades}
+
+    if embarque not in posiciones or bajada not in posiciones:
+        raise ValueError("La ciudad de embarque o de bajada no existe.")
+    if embarque == bajada:
+        raise ValueError("El embarque y la bajada deben ser en ciudades distintas.")
+
+    inicio = posiciones[viaje["id_origen"]]
+    fin = posiciones[viaje["id_destino"]]
+    desde = posiciones[embarque]
+    hasta = posiciones[bajada]
+
+    if not (inicio <= desde < hasta <= fin or fin <= hasta < desde <= inicio):
+        raise ValueError("El tramo debe seguir el sentido del viaje.")
+
+    return desde, hasta
+
+
+def calcular_tarifa(viaje: dict, ciudades: list[dict], embarque: str | int, bajada: str | int) -> int:
+    desde, hasta = posiciones_del_tramo(viaje, ciudades, embarque, bajada)
+    segmentos_totales = len(ciudades) - 1
+    segmentos_sin_usar = segmentos_totales - abs(hasta - desde)
+    porcentaje = 100 - 10 * segmentos_sin_usar
+
+    # Se redondea una sola vez al peso más cercano. Medio peso se redondea hacia arriba.
+    return (viaje["tarifa_base"] * porcentaje + 50) // 100
